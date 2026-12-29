@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D 맵 — AML 병원 안내 로봇</title>
+  <meta name="description" content="병원 안내 로봇이 쓰는 지도를 3D로 세운 병원 1층 모델">
+  <meta name="theme-color" content="#eef2f5">
+  <link rel="stylesheet" href="../assets/css/site.css">
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three/three.module.min.js", "three/addons/": "../vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <header class="site-head">
+    <a class="brand" href="../">AML 병원 안내 로봇</a>
+    <nav class="site-nav" aria-label="사이트 메뉴">
+      <a href="../monitor/">통합 관제</a>
+      <a href="../kiosk/">키오스크 체험</a>
+      <a href="./" aria-current="page">3D 맵</a>
+    </nav>
+  </header>
+
+  <main class="map-layout">
+    <section class="map-stage" aria-label="3D 지도">
+      <div id="map3d" class="map-canvas" role="img" aria-label="병원 1층 3D 지도. 마우스로 끌어 돌리고 휠로 확대합니다."></div>
+      <p class="map-status" id="map-status" aria-live="polite"></p>
+      <div class="map-tools" role="toolbar" aria-label="보기 바꾸기">
+        <button class="btn" type="button" data-view="overview" aria-pressed="true">전체 보기</button>
+        <button class="btn" type="button" data-view="top" aria-pressed="false">위에서 보기</button>
+        <button class="btn" type="button" data-view="follow" aria-pressed="false">로봇 따라가기</button>
+        <button class="btn" type="button" id="wall-low" aria-pressed="false">벽 낮추기</button>
+      </div>
+    </section>
+
+    <aside class="map-side">
+      <h1>병원 1층 3D 맵</h1>
+      <p class="lead">로봇이 실제로 주행할 때 쓰는 지도(5 cm 칸)의 벽을 그대로 세워 만든 모델입니다. 목적지를 누르면 로봇이 지금 자리에서 그곳까지 가는 길을 따라 움직입니다.</p>
+
+      <h2>목적지</h2>
+      <ul class="place-list" id="place-list"></ul>
+
+      <h2>모델 정보</h2>
+      <dl class="facts" id="facts"></dl>
+      <a class="btn" href="../assets/map/hospital_1f.glb" download>3D 모델 내려받기 (.glb)</a>
+    </aside>
+  </main>
+
+  <script type="module" src="./map-page.js"></script>
+</body>
+</html>

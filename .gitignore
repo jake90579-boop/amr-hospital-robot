@@ -1,0 +1,32 @@
+# ---- 절대 올리지 않는 것 (환자 정보·키·로그·모델) ----
+data/
+logs/
+*.log
+.admin_pin
+.rrn_key
+.openai_key
+.env
+.env.*
+*.key
+*.pem
+secrets.*
+.chrome-kiosk/
+**/bus/
+**/result_outputs/
+**/stt_outputs/
+**/whisper.cpp/
+*.gguf
+*.ggml
+*.bin
+*.pth
+*.onnx
+
+# ---- 개발 찌꺼기 ----
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+*.bak
+*.bak_*
+*.backup*
+.DS_Store

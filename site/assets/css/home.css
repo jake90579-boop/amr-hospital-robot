@@ -1,0 +1,78 @@
+/* 첫 화면(소개) */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 40px;
+  align-items: center;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 56px 32px 40px;
+}
+.hero h1 { font-size: clamp(30px, 3.4vw, 46px); font-weight: 800; letter-spacing: -0.01em; line-height: 1.22; }
+.hero-text p { font-size: 18px; color: var(--ink-2); margin: 20px 0 28px; max-width: 34em; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.hero-actions .btn { min-height: 52px; padding: 0 24px; font-size: 17px; }
+.hero-map { margin: 0; }
+.hero-canvas {
+  height: min(52vh, 480px);
+  min-height: 300px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.hero-map figcaption { margin-top: 10px; font-size: 14px; color: var(--ink-2); }
+
+.entries {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 8px 32px 48px;
+}
+.entry {
+  display: block;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--paper);
+}
+.entry:hover { border-color: var(--brand); }
+.entry h2 { font-size: 21px; color: var(--brand); }
+.entry p { margin: 10px 0 0; color: var(--ink-2); }
+
+.system {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 32px 32px 56px;
+  border-top: 1px solid var(--line);
+}
+.system h2 { font-size: 22px; }
+.sys-list {
+  display: grid;
+  grid-template-columns: 9em minmax(0, 1fr);
+  gap: 14px 24px;
+  margin: 20px 0 0;
+  max-width: 62em;
+}
+.sys-list dt { font-weight: 700; }
+.sys-list dd { margin: 0; color: var(--ink-2); }
+
+.site-foot {
+  background: var(--zone);
+  border-top: 1px solid var(--line);
+  padding: 20px 32px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.site-foot p { max-width: 1320px; margin: 0 auto; }
+
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; padding: 32px 16px 24px; gap: 24px; }
+  .entries { grid-template-columns: 1fr; padding: 0 16px 32px; }
+  .system { padding: 24px 16px 40px; }
+  .sys-list { grid-template-columns: 1fr; gap: 4px; }
+  .sys-list dd { margin-bottom: 12px; }
+  .site-foot { padding: 16px; }
+}
