@@ -4,14 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>통합 관제 — AMR 병원 안내 로봇</title>
+  <meta name="description" content="병원 안내 로봇의 위치와 상태, 안내·배송 작업, 진료 대기, 장치 상태와 실적을 한 화면에서 보는 통합 관제(데모).">
   <meta name="theme-color" content="#eef2f5">
   <link rel="stylesheet" href="../assets/css/site.css">
-  <style>
-    .soon { max-width: 40em; margin: 0 auto; padding: 72px 20px; }
-    .soon h1 { font-size: 28px; margin-bottom: 12px; }
-    .soon p { color: var(--ink-2); margin: 0 0 24px; }
-    .soon .row { display: flex; flex-wrap: wrap; gap: 10px; }
-  </style>
+  <link rel="stylesheet" href="monitor.css">
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three/three.module.min.js", "three/addons/": "../vendor/three/addons/" } }
+  </script>
 </head>
 <body>
   <header class="site-head">
@@ -22,13 +21,167 @@
       <a href="../map/">3D 맵</a>
     </nav>
   </header>
-  <main class="soon">
-    <h1>통합 관제 화면을 만들고 있습니다</h1>
-    <p>로봇 위치와 상태, 진행 중인 안내·배송, 대기 현황을 한 화면에서 보는 곳입니다. 그동안 키오스크 체험이나 3D 맵을 둘러보세요.</p>
-    <div class="row">
-      <a class="btn main" href="../kiosk/">키오스크 체험하기</a>
-      <a class="btn" href="../map/">3D 맵 보기</a>
+
+  <main class="mon">
+    <h1 class="sr-only">통합 관제</h1>
+
+    <!-- 맨 위: 로봇이 지금 무엇을 하는지 + 핵심 숫자 -->
+    <section class="band" aria-label="지금 상태">
+      <div class="band-robot" id="b-robot" data-tone="">
+        <span class="band-dot" aria-hidden="true"></span>
+        <div class="band-text">
+          <b id="b-label">불러오는 중</b>
+          <span id="b-sub"></span>
+        </div>
+        <span class="band-dist" id="b-dist"></span>
+      </div>
+      <p class="sr-only" id="b-live" aria-live="polite"></p>
+      <dl class="band-figs">
+        <div><dt>안내(최근 8시간)</dt><dd id="f-guide">–</dd></div>
+        <div><dt>배송(최근 8시간)</dt><dd id="f-deliv">–</dd></div>
+        <div><dt>완료율</dt><dd id="f-rate">–</dd></div>
+        <div><dt>진료 대기</dt><dd id="f-wait">–</dd></div>
+        <div><dt>장치</dt><dd id="f-dev">–</dd></div>
+      </dl>
+      <div class="band-end">
+        <p class="band-kiosk" id="b-kiosk"></p>
+        <time class="band-clock" id="b-clock"></time>
+      </div>
+    </section>
+
+    <section class="card mon-map" aria-labelledby="map-h">
+      <div class="card-head">
+        <h2 id="map-h">로봇 위치</h2>
+        <div class="seg" role="group" aria-label="지도 보기">
+          <button type="button" data-view="overview" aria-pressed="true">전체</button>
+          <button type="button" data-view="top" aria-pressed="false">위에서</button>
+          <button type="button" data-view="follow" aria-pressed="false">따라가기</button>
+        </div>
+      </div>
+      <div id="m-map" class="m-map" role="img" aria-label="병원 1층 3D 지도와 로봇 위치"></div>
+    </section>
+
+    <div class="mon-side">
+      <section class="card mon-task" aria-labelledby="task-h">
+        <h2 id="task-h">지금 하는 일</h2>
+        <div id="task"></div>
+      </section>
+
+      <section class="card mon-queue" aria-labelledby="queue-h">
+        <div class="card-head">
+          <h2 id="queue-h">대기 중인 요청 <span class="count" id="q-count"></span></h2>
+          <button class="link-btn" type="button" id="r-toggle" aria-expanded="false" aria-controls="req">요청 넣기</button>
+        </div>
+        <ol class="queue" id="queue"></ol>
+        <form class="req" id="req" autocomplete="off" hidden>
+          <div class="req-row">
+            <label>종류
+              <select id="r-kind">
+                <option value="guide">안내</option>
+                <option value="delivery">배송</option>
+              </select>
+            </label>
+            <label class="for-deliv" hidden>출발
+              <select id="r-from"></select>
+            </label>
+            <label>목적지
+              <select id="r-to"></select>
+            </label>
+            <label class="for-deliv" hidden>물품
+              <select id="r-item"></select>
+            </label>
+          </div>
+          <div class="req-row">
+            <button class="btn main" type="submit">요청 넣기</button>
+            <p class="req-msg" id="r-msg" aria-live="polite"></p>
+          </div>
+        </form>
+      </section>
     </div>
+
+    <section class="card mon-wait" aria-labelledby="wait-h">
+      <h2 id="wait-h">진료 대기</h2>
+      <table class="wait">
+        <thead><tr><th scope="col">진료과</th><th scope="col">진료 중</th><th scope="col">호출</th><th scope="col">대기</th></tr></thead>
+        <tbody id="waits"></tbody>
+      </table>
+      <p class="note"><span class="dot-key" aria-hidden="true"></span> 체험 키오스크에서 접수한 분</p>
+    </section>
+
+    <section class="card mon-dev" aria-labelledby="dev-h">
+      <h2 id="dev-h">장치 상태</h2>
+      <div id="devices"></div>
+    </section>
+
+    <section class="card mon-log" aria-labelledby="log-h">
+      <h2 id="log-h">기록</h2>
+      <ol class="log" id="log" role="log" aria-live="polite"></ol>
+    </section>
+
+    <section class="card mon-chart" aria-labelledby="chart-h">
+      <div class="card-head">
+        <h2 id="chart-h">시간대별 처리 건수</h2>
+        <button class="link-btn" type="button" id="c-table-btn" aria-expanded="false" aria-controls="c-table">표로 보기</button>
+      </div>
+      <ul class="legend" aria-label="범례">
+        <li><span class="sw sw-guide" aria-hidden="true"></span>안내</li>
+        <li><span class="sw sw-deliv" aria-hidden="true"></span>배송</li>
+      </ul>
+      <div class="plot" id="c-plot">
+        <div class="tip" id="c-tip" hidden></div>
+      </div>
+      <table class="c-table" id="c-table" hidden>
+        <thead><tr><th scope="col">시각</th><th scope="col">안내</th><th scope="col">배송</th><th scope="col">합계</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="card mon-hist" aria-labelledby="hist-h">
+      <h2 id="hist-h">최근 작업</h2>
+      <div class="hist-wrap">
+        <table class="hist">
+          <thead><tr><th scope="col">시각</th><th scope="col">번호</th><th scope="col">내용</th><th scope="col">결과</th><th scope="col">거리</th></tr></thead>
+          <tbody id="hist"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card mon-real" aria-labelledby="real-h">
+      <h2 id="real-h">실측 성능</h2>
+      <p class="real-src">2026년 11월, 실제 로봇으로 한 실험에서 잰 값입니다.</p>
+      <ul class="meters">
+        <li>
+          <span class="m-name">위치 안내: 가고 싶은 곳을 알아들음</span>
+          <span class="m-bar" role="img" aria-label="10회 중 10회, 100%"><span style="width: 100%"></span></span>
+          <span class="m-fig">100%<small>10/10회</small></span>
+        </li>
+        <li>
+          <span class="m-name">접수 안내: 추천 진료과를 그대로 고름</span>
+          <span class="m-bar" role="img" aria-label="20회 중 16회, 80%"><span style="width: 80%"></span></span>
+          <span class="m-fig">80%<small>16/20회</small></span>
+        </li>
+        <li>
+          <span class="m-name">자율주행: 목적지 도착 후 원무과 복귀</span>
+          <span class="m-bar" role="img" aria-label="3회 중 3회, 100%"><span style="width: 100%"></span></span>
+          <span class="m-fig">100%<small>3/3회</small></span>
+        </li>
+      </ul>
+      <dl class="facts real-facts">
+        <dt>위치 안내 응답</dt><dd>평균 3.4초</dd>
+        <dt>접수 안내 응답</dt><dd>평균 8.5초</dd>
+        <dt>출발에서 도착까지</dt><dd>평균 105초</dd>
+        <dt>도착 위치 오차</dt><dd>평균 20.5 cm</dd>
+        <dt>복귀 방향 오차</dt><dd>평균 0.6°</dd>
+      </dl>
+      <p class="real-src">주행은 기록 도구로 정식 기록한 3회입니다. 로그로 확인한 왕복 13회도 모두 성공했습니다.</p>
+    </section>
   </main>
+
+  <footer class="site-foot">
+    <p>이 화면의 작업, 진료 대기, 장치 상태는 체험용으로 브라우저 안에서 만든 값이며 실제 병원이나 로봇과 연결되지 않습니다. ‘실측 성능’만 실제 실험 값입니다.
+      화면 속 로봇은 실제보다 빠르게 움직입니다. 같은 브라우저의 다른 탭에서 키오스크 체험을 하면, 그 안내와 접수가 이 화면에 함께 나타납니다.</p>
+  </footer>
+
+  <script type="module" src="monitor.js"></script>
 </body>
 </html>

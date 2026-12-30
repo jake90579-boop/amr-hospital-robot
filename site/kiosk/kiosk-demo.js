@@ -6,6 +6,7 @@
 import { createMap3D } from '../assets/js/map3d.js';
 import { createSpeech } from './speech.js';
 import { createDemoServer } from './demo-server.js';
+import { createLink } from '../assets/js/demo-link.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('kd-stage');
@@ -20,7 +21,8 @@ function log(text, kind = '') {
   const li = document.createElement('li');
   li.dataset.kind = kind;
   const t = document.createElement('time');
-  t.textContent = new Date().toLocaleTimeString('ko-KR', { hour12: false });
+  const d = new Date();
+  t.textContent = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
   li.append(t, document.createTextNode(text));
   logEl.prepend(li);
   while (logEl.children.length > 60) logEl.lastChild.remove();
@@ -63,8 +65,21 @@ const speech = createSpeech({ onState: renderEar, isTyping });
 // ---------------------------------------------------------------- 가짜 서버 → 키오스크 화면 불러오기
 let map = null;
 const meta = await fetch('../assets/map/map_meta.json').then((r) => r.json());
+// 같은 브라우저에 통합 관제 탭이 열려 있으면 안내·접수가 거기에도 나타난다
+const link = createLink('kiosk');
+function renderMonitorLink() {
+  const el = $('kd-mon');
+  if (!el) return;
+  const on = link.alive('monitor');
+  el.dataset.on = on ? '1' : '0';
+  el.querySelector('span').textContent = on
+    ? '통합 관제 화면과 연결됨: 안내와 접수가 관제에도 나타납니다.'
+    : '통합 관제를 다른 탭에서 열면 이 체험이 거기에도 나타납니다.';
+}
+link.onPresence(renderMonitorLink);
+renderMonitorLink();
 const server = createDemoServer({
-  meta, speech, log,
+  meta, speech, log, link,
   onListen: () => renderEar(speech.state),
   onLang: (l) => map?.setLang(l),
 });

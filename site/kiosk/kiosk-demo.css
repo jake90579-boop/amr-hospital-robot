@@ -1,5 +1,4 @@
 /* 키오스크 체험 화면 */
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .kd {
   display: grid;
@@ -60,6 +59,11 @@
   font-size: 15px;
 }
 .kd-under p { margin: 0; flex: 1; }
+.kd-mon { margin: 10px 0 0; font-size: 14px; color: var(--ink-2); }
+.kd-mon[data-on="1"] span { color: var(--go); font-weight: 700; }
+.kd-mon[data-on="1"] span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--go); vertical-align: 1px; }
+.kd-mon[data-on="1"] a { display: none; }
+.kd-stage.is-full .kd-mon { display: none; }
 .kd-under .btn { flex: none; }
 
 /* 크게 보기: 화면 전체에 키오스크만 */

@@ -136,7 +136,10 @@ const FOLLOW_UP = {
 };
 
 // ---------------------------------------------------------------- 가짜 서버
-export function createDemoServer({ meta, speech, log = () => {}, onListen = () => {}, onLang = () => {} }) {
+/**
+ * link: 같은 브라우저의 통합 관제 탭과 잇는 손잡이(../assets/js/demo-link.js). 없거나 관제가 안 열려 있으면 혼자 동작한다.
+ */
+export function createDemoServer({ meta, speech, log = () => {}, onListen = () => {}, onLang = () => {}, link = null }) {
   let map = null;               // 3D 지도(늦게 붙음 · 없으면 시간만으로 주행 흉내)
   const SPEED = 1.6;            // m/s — 화면 연출용(실제 로봇은 약 0.5 m/s)
   const RETURN_DELAY = 5000;    // 도착 뒤 복귀 출발까지(실제 RETURN_DELAY_SEC 5)
@@ -192,6 +195,7 @@ export function createDemoServer({ meta, speech, log = () => {}, onListen = () =
     setRobot({ state: 'moving', place: name, progress: 0, remaining_m: len });
     map?.setRobotStatus(`${name} 안내 중`, 'go');
     log(`로봇 출발: 원무과 → ${name} (${len.toFixed(0)} m)`, 'go');
+    link?.send('nav', { to: place.id });
     drive(place.id, (done, total) => {
       if (token !== navToken) return;
       setRobot({ state: 'moving', place: name, progress: total ? done / total : 1, remaining_m: Math.max(0, total - done) });
@@ -200,6 +204,7 @@ export function createDemoServer({ meta, speech, log = () => {}, onListen = () =
       setRobot({ state: 'arrived', place: name, progress: 1, remaining_m: 0 });
       map?.setRobotStatus(`${name} 도착`, '');
       log(`도착: ${name}`, 'go');
+      link?.send('arrived', { to: place.id });
       returnTimer = setTimeout(() => goHome(token), RETURN_DELAY);
     });
   }
@@ -208,12 +213,14 @@ export function createDemoServer({ meta, speech, log = () => {}, onListen = () =
     setRobot({ state: 'returning', place: '원무과' });
     map?.setRobotStatus('원무과로 돌아가는 중', 'hold');
     log('복귀 시작: 원무과로', '');
+    link?.send('return');
     drive(home.id, () => {}).then((r) => {
       if (token !== navToken || r.stopped) return;
       map?.placeRobotAt(home.id);
       setRobot({ state: 'idle', place: '' });
       map?.setRobotStatus('대기 중', '');
       log('복귀 완료: 원무과에서 대기', '');
+      link?.send('home');
     });
   }
 
@@ -238,16 +245,17 @@ export function createDemoServer({ meta, speech, log = () => {}, onListen = () =
     if (mode !== 'place') {
       const ans = voiceAnswer(text, mode, lang, String(body.q || ''));
       const label = { yes: '네', no: '아니요', home: '처음으로' }[ans] || (ans ? LOC_NAME[ans] : '알아듣지 못함');
-      if (text) log(`${heard} → ${label}`, 'ear');
+      if (text) { log(`${heard} → ${label}`, 'ear'); link?.send('heard', { text, result: label }); }
       return { text, answer: ans, locationId: null, confidence: ans ? 0.95 : 0.3 };
     }
     if (text && HOME_NAV_RE.test(text)) {
       log(`${heard} → 처음으로`, 'ear');
+      link?.send('heard', { text, result: '처음으로' });
       return { text, locationId: null, confidence: 0.95, answer: 'home' };
     }
     const loc = matchLocation(text);
     // 목적지가 없으면 들은 말만 적는다(문진 답일 수도 있어서 '못 찾음'이라고 하지 않음)
-    if (text) log(loc ? `${heard} → ${LOC_NAME[loc]}` : heard, 'ear');
+    if (text) { log(loc ? `${heard} → ${LOC_NAME[loc]}` : heard, 'ear'); link?.send('heard', { text, result: loc ? LOC_NAME[loc] : '' }); }
     return { text, locationId: loc, confidence: loc ? 0.95 : 0.3, answer: !loc && text && HOME_RE.test(text) ? 'home' : null };
   }
 
@@ -304,6 +312,13 @@ export function createDemoServer({ meta, speech, log = () => {}, onListen = () =
       case '/reservation/check': return { reservation: null };
       case '/waitlist/add': {
         const dept = String(body.deptId || '');
+        const r = link?.alive('monitor') ? await link.ask('waitlist-add', { dept }, 800) : null;
+        if (r?.ok) {
+          const id = `m:${r.id}`;
+          waits.set(id, { dept, ticket: r.ticket, t0: now(), remote: r.id });
+          log(`접수: ${LOC_NAME[dept] || dept} 대기 ${r.ticket}번 (앞에 ${r.ahead}명) — 통합 관제 대기열에 들어감`, 'go');
+          return { ok: true, ticket: r.ticket, id, ahead: r.ahead };
+        }
         tickets[dept] = (tickets[dept] || 100 + Math.floor(Math.random() * 30)) + 1;
         const id = `w${waits.size + 1}`;
         waits.set(id, { dept, ticket: tickets[dept], t0: now(), called: false });
@@ -313,6 +328,14 @@ export function createDemoServer({ meta, speech, log = () => {}, onListen = () =
       case '/waitlist/status': {
         const w = waits.get(body.id);
         if (!w) return { found: false };
+        if (w.remote) {
+          const r = await link?.ask('waitlist-status', { id: w.remote }, 800);
+          if (r) {
+            if (r.status === 'called' && !w.called) { w.called = true; log(`호출: ${LOC_NAME[w.dept] || w.dept} ${w.ticket}번 — 진료실로 들어오세요`, 'go'); }
+            return { found: true, status: r.status, ahead: r.ahead };
+          }
+          w.t0 = Math.min(w.t0, now() - 36);   // 관제 탭이 닫혔으면 혼자서 곧 호출한다
+        }
         const el = now() - w.t0;
         if (el < 36) return { found: true, status: 'waiting', ahead: Math.max(0, 2 - Math.floor(el / 12)) };
         if (!w.called) { w.called = true; log(`호출: ${LOC_NAME[w.dept] || w.dept} ${w.ticket}번 — 진료실로 들어오세요`, 'go'); }

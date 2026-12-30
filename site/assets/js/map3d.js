@@ -411,6 +411,9 @@ export async function createMap3D(container, opts = {}) {
     placeName: (id) => { const p = places.get(id)?.p; return p ? p.name[lang] || p.name.ko : id; },
     pathLength: (a, z) => { const k = meta.paths[`${a}|${z}`] || meta.paths[`${z}|${a}`]; return k ? k.length : 0; },
     setRobot, placeRobotAt, setRobotStatus, drive, stop, showRoute, setActivePlace, setView,
+    get driving() { return !!anim; },
+    /** 주행 중 속도 바꾸기(0 = 그 자리에 잠시 멈춤). 주행 중이 아니면 아무 일 없음 */
+    setDriveSpeed(v) { if (anim) { anim.speed = Math.max(0, v); need(); } },
     setWallScale(s) { wallNodes.forEach((n) => { n.scale.y = s; }); need(); },
     setLang(l) {
       lang = l;
