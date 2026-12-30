@@ -1,6 +1,9 @@
 // =========================================================================
 // monitor-sim.js — 통합 관제 화면의 '데모 병원'. 브라우저 안에서만 돈다(서버·로봇 연결 없음).
 //
+//   처음에는 비어 있다(0건). 체험 키오스크 탭과 관제의 '요청 넣기'로 시킨 일만 쌓인다.
+//   '자동 진행'(setAuto(true) 또는 주소 ?auto=1)을 켰을 때만 요청·환자·장치 이상이 저절로 생긴다 — 연출이지 실제 기록이 아니다.
+//
 //   로봇 작업: 길 안내(키오스크) · 물품 배송(배송 앱) · 관제에서 넣은 요청. 한 번에 하나씩, 끝나면 원무과로 복귀.
 //     배송 단계 이름은 실제 delivery.py 와 같다: 호출한 과로 이동 → 물품 싣기 → 배송 → 수령 확인 → 복귀.
 //   진료 대기: 진료과별 번호표(실제 서버처럼 과마다 따로 셈) — 대기 → 호출 → 진료 중 → 끝.
@@ -14,7 +17,6 @@ export const DEPTS = [
 export const ITEMS = ['검체(혈액·소변 등)', '약품', '수액', '의료 소모품', '서류·차트'];
 export const KIND_KO = { guide: '안내', delivery: '배송' };
 export const SPEED = 1.6;                  // m/s — 키오스크 체험과 같은 값(둘이 나란히 움직이게). 실제 로봇은 이보다 느리다.
-const HOURS = 8;                           // '최근 8시간' 실적
 
 const STEPS = {
   guide: [
@@ -48,16 +50,6 @@ const DEVICES = [
 ];
 
 // ---------------------------------------------------------------- 도우미
-function seeded(seed) {                    // 같은 날 다시 열면 같은 '지난 실적'이 나오게
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 const rnd = Math.random;
 const between = (a, b, r = rnd) => a + (b - a) * r();
 const pick = (arr, r = rnd) => arr[Math.floor(r() * arr.length)];
@@ -69,7 +61,7 @@ export function ro(word) {
   return `${word}${jong === 0 || jong === 8 ? '로' : '으로'}`;
 }
 
-export function createSim({ meta, map = null }) {
+export function createSim({ meta, map = null, auto: autoAtStart = false }) {
   const home = meta.places.find((p) => p.kind === 'home');
   const placeById = new Map(meta.places.map((p) => [p.id, p]));
   const byKiosk = new Map(meta.places.map((p) => [p.kioskId, p]));
@@ -88,38 +80,12 @@ export function createSim({ meta, map = null }) {
   };
   function log(text, tone = '') { emit('log', { t: Date.now(), text, tone }); }
 
-  // ---------------------------------------------------------------- 지난 실적(같은 날이면 같은 값)
-  const now0 = new Date();
-  const day = now0.getFullYear() * 10000 + (now0.getMonth() + 1) * 100 + now0.getDate();
-  const sr = seeded(day);
-  const hourly = [];
-  for (let i = HOURS - 1; i >= 0; i--) {
-    const d = new Date(now0.getTime() - i * 3600e3);
-    const part = i === 0 ? now0.getMinutes() / 60 : 1;
-    hourly.push({
-      hour: d.getHours(),
-      guide: Math.round(between(3, 9, sr) * part),
-      delivery: Math.round(between(1, 4, sr) * part),
-    });
-  }
-  const past = { canceled: 1 + Math.floor(sr() * 2), problem: Math.floor(sr() * 2) };
-  let nextId = 100 + hourly.reduce((s, h) => s + h.guide + h.delivery, 0) + past.canceled + past.problem;
-
-  // 지난 작업 몇 개(이력 표가 처음부터 비어 있지 않게)
-  const history = [];
-  for (let i = 0; i < 5; i++) {
-    const kind = sr() < 0.62 ? 'guide' : 'delivery';
-    const to = kind === 'guide' ? pick(guideTargets, sr) : pick(deptPlaces, sr);
-    const from = kind === 'delivery' ? pick(deptPlaces.filter((p) => p !== to), sr) : home;
-    history.push({
-      id: nextId - 1 - i, kind, from: from.id, to: to.id, item: kind === 'delivery' ? pick(ITEMS, sr) : '',
-      src: kind === 'guide' ? '키오스크' : '배송 앱',
-      endedAt: now0.getTime() - (i * 7 + 3 + Math.floor(sr() * 5)) * 60e3,
-      status: i === 3 && past.canceled ? 'canceled' : 'done',
-      note: i === 3 && past.canceled ? '요청한 쪽에서 취소' : '',
-      dist: pathLen(from.id, to.id) + (kind === 'delivery' ? pathLen(home.id, from.id) : 0) + pathLen(to.id, home.id),
-    });
-  }
+  // ---------------------------------------------------------------- 이 화면을 연 뒤 집계(지난 기록은 없음)
+  const counts = { guide: 0, delivery: 0, canceled: 0, problem: 0 };
+  const byPlace = {};                      // 목적지 id → { guide, delivery } (끝난 일만)
+  const history = [];                      // 끝난 작업(최근 것부터)
+  let nextId = 1;
+  let auto = false;
 
   // ---------------------------------------------------------------- 장치
   const devices = DEVICES.map((d) => ({ ...d, status: 'ok' }));
@@ -131,7 +97,7 @@ export function createSim({ meta, map = null }) {
     const mem = (19.2 + rnd() * 1.6).toFixed(1);
     b.detail = `${temp}°C, 메모리 ${mem}/31 GB`;
   }
-  boardTick();
+  dev('board').detail = '47°C, 메모리 20.0/31 GB';
 
   // ---------------------------------------------------------------- 로봇
   const robot = { phase: 'idle', label: '대기 중', sub: '원무과', tone: '', remaining: 0, total: 0 };
@@ -194,7 +160,7 @@ export function createSim({ meta, map = null }) {
     const label = going ? '복귀 중' : task.kind === 'guide' ? '안내 중' : st.k === 'to_caller' ? '물품 받으러 가는 중' : '배송 중';
     const where = ro(going ? '원무과' : nameOf(dest));
     // 장애물 연출: 체험 키오스크와 함께 움직일 때는 하지 않는다(두 화면이 어긋나지 않게)
-    let obstacle = !task.kiosk && obstacleArmed && pathLen(map ? map.currentPlace : robotAt, dest) > 8;
+    let obstacle = auto && !task.kiosk && obstacleArmed && pathLen(map ? map.currentPlace : robotAt, dest) > 8;
     if (obstacle) obstacleArmed = false;
     setDev('motor', { detail: '주행' });
     setDev('nav', { detail: '경로 따라가는 중' });
@@ -286,12 +252,13 @@ export function createSim({ meta, map = null }) {
     const legs = task.kind === 'delivery' ? pathLen(home.id, task.from) + pathLen(task.from, task.to) : pathLen(home.id, task.to);
     task.dist = legs + pathLen(task.to, home.id);
     history.unshift(task);
-    if (history.length > 30) history.pop();
-    const h = hourly[hourly.length - 1];
+    if (history.length > 100) history.pop();
     if (status === 'done') {
-      h[task.kind] += 1;
+      counts[task.kind] += 1;
+      const b = byPlace[task.to] || (byPlace[task.to] = { guide: 0, delivery: 0 });
+      b[task.kind] += 1;
       log(`#${task.id} 완료: ${describe(task)}. 원무과에서 대기합니다.`, 'go');
-    } else if (status === 'canceled') past.canceled += 1;
+    } else if (status in counts) counts[status] += 1;
     if (current === task) { current = null; run = null; }
     setRobot({ phase: 'idle', label: '대기 중', sub: '원무과', tone: '', remaining: 0 });
     chip('대기 중', '');
@@ -314,29 +281,26 @@ export function createSim({ meta, map = null }) {
   }
 
   // ---------------------------------------------------------------- 요청이 저절로 들어옴
-  function randomTask(src) {
-    if (rnd() < 0.6) return makeTask('guide', { to: pick(guideTargets).id, src: src || '키오스크' });
-    const to = pick(deptPlaces);
-    const from = pick([home, ...deptPlaces].filter((p) => p !== to));
-    return makeTask('delivery', { to: to.id, from: from.id, item: pick(ITEMS), src: src || '배송 앱' });
+  function randomTask() {           // 자동 진행 때만 쓰는 연출용 요청
+    let t;
+    if (rnd() < 0.6) t = makeTask('guide', { to: pick(guideTargets).id, src: '자동(키오스크 흉내)' });
+    else {
+      const to = pick(deptPlaces);
+      const from = pick([home, ...deptPlaces].filter((p) => p !== to));
+      t = makeTask('delivery', { to: to.id, from: from.id, item: pick(ITEMS), src: '자동(배송 앱 흉내)' });
+    }
+    t.auto = true;
+    return t;
   }
-  let nextRequestAt = Date.now() + 1500;
+  let nextRequestAt = 0;
 
   // ---------------------------------------------------------------- 진료 대기
-  const waits = DEPTS.map(([kid, name]) => {
-    const counter = 12 + Math.floor(between(0, 28, sr));
-    const w = Math.floor(between(0, 6, sr));
-    const entries = [];
-    let tk = counter - w - 1;
-    if (tk > 0) entries.push({ id: `${kid}-${tk}`, ticket: tk, status: 'in_progress', src: '키오스크' });
-    for (let i = 1; i <= w; i++) entries.push({ id: `${kid}-${tk + i}`, ticket: tk + i, status: i === 1 && sr() < 0.5 ? 'called' : 'waiting', src: '키오스크' });
-    return { kid, name, counter: Math.max(counter, tk + w), entries, doneToday: Math.round(counter * 0.8), nextAt: Date.now() + between(8e3, 40e3) };
-  });
+  const waits = DEPTS.map(([kid, name]) => ({ kid, name, counter: 0, entries: [], nextAt: Infinity }));
   const waitOf = (kid) => waits.find((w) => w.kid === kid);
 
   function advance(w) {
     const i = w.entries.findIndex((e) => e.status === 'in_progress');
-    if (i >= 0) { w.entries.splice(i, 1); w.doneToday += 1; }
+    if (i >= 0) w.entries.splice(i, 1);
     const c = w.entries.find((e) => e.status === 'called');
     if (c) c.status = 'in_progress';
     const n = w.entries.find((e) => e.status === 'waiting');
@@ -345,22 +309,23 @@ export function createSim({ meta, map = null }) {
       if (n.src === '체험 키오스크') log(`호출: ${w.name} ${n.ticket}번 (체험 키오스크에서 접수한 분) — 진료실로 들어오세요`, 'kiosk');
     }
     const hasKiosk = w.entries.some((e) => e.src === '체험 키오스크');
-    w.nextAt = Date.now() + (hasKiosk ? between(10e3, 16e3) : between(25e3, 50e3));
+    w.nextAt = !w.entries.length ? Infinity : Date.now() + (hasKiosk ? between(10e3, 16e3) : between(25e3, 50e3));
     changed();
   }
   function arrive(w, src = '키오스크') {
     w.counter += 1;
     const e = { id: `${w.kid}-${w.counter}`, ticket: w.counter, status: 'waiting', src };
     w.entries.push(e);
+    if (w.nextAt === Infinity) w.nextAt = Date.now() + between(25e3, 50e3);
     changed();
     return e;
   }
-  let nextArrivalAt = Date.now() + between(6e3, 12e3);
+  let nextArrivalAt = 0;
   const aheadOf = (w, e) => w.entries.filter((x) => x.status === 'waiting' && x.ticket < e.ticket).length;
 
   // ---------------------------------------------------------------- 가끔 생기는 일
   let obstacleArmed = false;
-  let nextIncidentAt = Date.now() + between(45e3, 70e3);
+  let nextIncidentAt = 0;
   let incidentCount = 0;
   function incident() {
     incidentCount += 1;
@@ -386,22 +351,42 @@ export function createSim({ meta, map = null }) {
   let boardAt = 0;
   const tick = setInterval(() => {
     const t = Date.now();
+    for (const w of waits) if (t >= w.nextAt) advance(w);      // 이미 접수된 분은 자동 진행과 상관없이 차례대로 호출
+    if (!auto) return;
     if (t >= nextRequestAt) {
       if (queue.length < 3 && !(current?.kiosk && queue.length >= 1)) enqueue(randomTask());
       nextRequestAt = t + between(14e3, 28e3);
     }
-    for (const w of waits) if (t >= w.nextAt) advance(w);
     if (t >= nextArrivalAt) {
       const w = pick(waits);
-      if (w.entries.filter((e) => e.status === 'waiting').length < 9) arrive(w);
+      if (w.entries.filter((e) => e.status === 'waiting').length < 9) arrive(w, '자동');
       nextArrivalAt = t + between(7e3, 14e3);
     }
     if (t >= nextIncidentAt) incident();
     if (t - boardAt > 5000) { boardAt = t; boardTick(); changed(); }
-    // 시간이 넘어가면 실적 칸을 한 칸 민다
-    const h = new Date(t).getHours();
-    if (hourly[hourly.length - 1].hour !== h) { hourly.shift(); hourly.push({ hour: h, guide: 0, delivery: 0 }); changed(); }
   }, 1000);
+
+  /** 자동 진행 켜기/끄기. 끄면 아직 시작 안 한 자동 요청은 지운다(지금 하는 일은 끝까지 한다). */
+  function setAuto(on) {
+    on = !!on;
+    if (on === auto) return;
+    auto = on;
+    const t = Date.now();
+    if (on) {
+      nextRequestAt = t + 1500;
+      nextArrivalAt = t + between(4e3, 8e3);
+      nextIncidentAt = t + between(45e3, 70e3);
+      incidentCount = 0;
+      log('자동 진행을 켰습니다. 지금부터 요청, 환자, 장치 이상이 저절로 생깁니다(연출이며 실제 기록이 아닙니다).', 'hold');
+    } else {
+      obstacleArmed = false;
+      const before = queue.length;
+      for (let i = queue.length - 1; i >= 0; i--) if (queue[i].auto) queue.splice(i, 1);
+      const gone = before - queue.length;
+      log(`자동 진행을 껐습니다.${gone ? ` 아직 시작하지 않은 자동 요청 ${gone}건을 지웠습니다.` : ''} 지금부터는 직접 시킨 일만 쌓입니다.`, '');
+    }
+    changed();
+  }
 
   // ---------------------------------------------------------------- 체험 키오스크에서 온 일
   function kioskNav(toId) {
@@ -446,7 +431,7 @@ export function createSim({ meta, map = null }) {
     const w = waitOf(kid);
     if (!w) return { ok: false };
     const e = arrive(w, '체험 키오스크');
-    w.nextAt = Math.min(w.nextAt, Date.now() + between(10e3, 16e3));
+    w.nextAt = Math.min(w.nextAt, Date.now() + between(8e3, 12e3));
     const ahead = aheadOf(w, e);
     log(`체험 키오스크 접수: ${w.name} ${e.ticket}번 (앞에 ${ahead}명)`, 'kiosk');
     return { ok: true, ticket: e.ticket, id: e.id, ahead };
@@ -469,12 +454,13 @@ export function createSim({ meta, map = null }) {
     return t;
   }
 
-  // 처음 한 건은 대기열에 넣어 둔다(로봇이 바로 움직이게)
-  enqueue(randomTask());
+  if (autoAtStart) setAuto(true);
 
   return {
     meta, home, nameOf, describe,
-    robot, devices, waits, queue, history, hourly, past,
+    robot, devices, waits, queue, history, counts, byPlace,
+    get auto() { return auto; },
+    setAuto,
     get current() { return current; },
     get paused() { return paused; },
     request, kioskNav, kioskSignal, kioskWaitAdd, kioskWaitStatus, log,

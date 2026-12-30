@@ -105,6 +105,33 @@
   vertical-align: 1px;
 }
 .band-clock { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.band-end-row { display: flex; align-items: center; gap: 12px; }
+.auto-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.auto-btn:hover { border-color: var(--brand); color: var(--brand); }
+.auto-btn[aria-pressed="true"] { background: var(--hold); border-color: var(--hold); color: var(--hold-ink); }
+.auto-note {
+  grid-column: 1 / -1;
+  margin: -6px 0 0;
+  padding: 8px 14px;
+  border-radius: var(--r-sm);
+  background: var(--hold-soft);
+  color: var(--hold-ink);
+  font-size: 14px;
+}
+.auto-note[hidden] { display: none; }
+.auto-note b { margin-right: 6px; }
+.auto-note .link-btn { margin-left: 6px; }
 
 /* ---------------------------------------------------------------- 지도 */
 .mon-map { grid-column: span 8; display: flex; flex-direction: column; height: 560px; }
@@ -188,7 +215,7 @@
 .queue .q-main b { font-size: 15px; }
 .queue .q-main span { color: var(--ink-2); font-size: 13px; }
 .queue li[data-paused="1"] .q-main b::after { content: " (멈춤 — 이어서 할 일)"; color: #8a5a00; font-weight: 600; font-size: 13px; }
-.queue:empty::before { content: "기다리는 요청이 없습니다."; color: var(--ink-2); font-size: 14px; }
+.queue:empty::before { content: "기다리는 요청이 없습니다. 키오스크 체험이나 ‘요청 넣기’로 일을 시켜 보세요."; color: var(--ink-2); font-size: 14px; }
 
 .req[hidden] { display: none; }
 .req { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; display: grid; gap: 10px; }
@@ -272,7 +299,8 @@
 .sw { width: 10px; height: 10px; border-radius: 2px; }
 .sw-guide { background: var(--series-guide); }
 .sw-deliv { background: var(--series-deliv); }
-.plot { position: relative; height: 210px; }
+.plot { position: relative; min-height: 60px; }
+.plot .empty { font-size: 14px; padding: 8px 0; }
 .plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .plot .grid { stroke: #e3e8ed; stroke-width: 1; }
 .plot .base { stroke: #b9c4ce; stroke-width: 1; }
@@ -315,6 +343,7 @@
 .hist .res[data-s="canceled"] { color: var(--ink-2); }
 .hist .res[data-s="problem"] { color: var(--alert); }
 .hist .sub { display: block; color: var(--ink-2); font-size: 12px; }
+.hist .empty-cell { color: var(--ink-2); padding: 10px 6px; }
 
 /* ---------------------------------------------------------------- 실측 성능 */
 .mon-real { grid-column: span 4; }

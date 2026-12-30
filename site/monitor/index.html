@@ -37,17 +37,25 @@
       </div>
       <p class="sr-only" id="b-live" aria-live="polite"></p>
       <dl class="band-figs">
-        <div><dt>안내(최근 8시간)</dt><dd id="f-guide">–</dd></div>
-        <div><dt>배송(최근 8시간)</dt><dd id="f-deliv">–</dd></div>
+        <div><dt>끝낸 안내</dt><dd id="f-guide">–</dd></div>
+        <div><dt>끝낸 배송</dt><dd id="f-deliv">–</dd></div>
         <div><dt>완료율</dt><dd id="f-rate">–</dd></div>
         <div><dt>진료 대기</dt><dd id="f-wait">–</dd></div>
         <div><dt>장치</dt><dd id="f-dev">–</dd></div>
       </dl>
       <div class="band-end">
         <p class="band-kiosk" id="b-kiosk"></p>
-        <time class="band-clock" id="b-clock"></time>
+        <div class="band-end-row">
+          <button class="auto-btn" type="button" id="b-auto" aria-pressed="false">자동 진행 켜기</button>
+          <time class="band-clock" id="b-clock"></time>
+        </div>
       </div>
     </section>
+
+    <p class="auto-note" id="auto-note" hidden>
+      <b>자동 진행 중</b> 요청, 환자, 장치 이상이 저절로 생기는 연출입니다. 실제 기록이 아닙니다.
+      <button class="link-btn" type="button" id="auto-off">끄기</button>
+    </p>
 
     <section class="card mon-map" aria-labelledby="map-h">
       <div class="card-head">
@@ -120,7 +128,7 @@
 
     <section class="card mon-chart" aria-labelledby="chart-h">
       <div class="card-head">
-        <h2 id="chart-h">시간대별 처리 건수</h2>
+        <h2 id="chart-h">목적지별 처리 건수 <span class="count">이 화면을 연 뒤</span></h2>
         <button class="link-btn" type="button" id="c-table-btn" aria-expanded="false" aria-controls="c-table">표로 보기</button>
       </div>
       <ul class="legend" aria-label="범례">
@@ -131,7 +139,7 @@
         <div class="tip" id="c-tip" hidden></div>
       </div>
       <table class="c-table" id="c-table" hidden>
-        <thead><tr><th scope="col">시각</th><th scope="col">안내</th><th scope="col">배송</th><th scope="col">합계</th></tr></thead>
+        <thead><tr><th scope="col">목적지</th><th scope="col">안내</th><th scope="col">배송</th><th scope="col">합계</th></tr></thead>
         <tbody></tbody>
       </table>
     </section>
@@ -178,8 +186,8 @@
   </main>
 
   <footer class="site-foot">
-    <p>이 화면의 작업, 진료 대기, 장치 상태는 체험용으로 브라우저 안에서 만든 값이며 실제 병원이나 로봇과 연결되지 않습니다. ‘실측 성능’만 실제 실험 값입니다.
-      화면 속 로봇은 실제보다 빠르게 움직입니다. 같은 브라우저의 다른 탭에서 키오스크 체험을 하면, 그 안내와 접수가 이 화면에 함께 나타납니다.</p>
+    <p>이 화면은 실제 병원이나 로봇과 연결되지 않은 체험용입니다. 처음에는 비어 있고, 같은 브라우저의 다른 탭에서 한 키오스크 체험과 ‘요청 넣기’로 시킨 일만 쌓입니다.
+      ‘자동 진행’을 켜면 요청, 환자, 장치 이상이 저절로 생기는 연출이 돌아갑니다. 새로 고치면 처음 상태로 돌아갑니다. ‘실측 성능’만 실제 실험 값이며, 화면 속 로봇은 실제보다 빠르게 움직입니다.</p>
   </footer>
 
   <script type="module" src="monitor.js"></script>
