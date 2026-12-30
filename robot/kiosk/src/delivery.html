@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#eef2f5" />
+  <title>물품 배송</title>
+  <!-- 병원 물품 배송(2026-12-04): 의사·간호사·직원이 병원 번호로 로그인해 쓰는 앱형 화면. 서버 API: /delivery/* -->
+  <!-- 2026-12-29 리모델링: 환자·의료진 화면과 같은 색·아이콘(theme.css) -->
+  <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/delivery.css" />
+  <!-- 노트북·휴대폰 '앱 설치'(2026-12-04) -->
+  <link rel="manifest" href="manifests/delivery.json" />
+  <link rel="apple-touch-icon" href="assets/app-icons/delivery-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="물품 배송" />
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});</script>
+</head>
+<body>
+  <!-- 로그인 -->
+  <section id="login" class="screen center hidden">
+    <div class="login-card">
+      <div class="logo" aria-hidden="true"></div>
+      <h1>물품 배송</h1>
+      <p class="muted">병원 번호를 넣고 들어가세요</p>
+      <form id="login-form" autocomplete="off">
+        <input id="login-no" class="big-input" inputmode="numeric" maxlength="12" placeholder="예: 1102" aria-label="병원 번호" />
+        <button class="btn primary block" type="submit">들어가기</button>
+      </form>
+      <p id="login-err" class="err"></p>
+      <button id="open-admin" class="link" type="button">직원 관리</button>
+    </div>
+  </section>
+
+  <!-- 층 선택(2026-12-08): 9층 건물 — 지금은 4층만 실제(지도·과·로봇), 나머지 층은 '준비 중' 껍데기 -->
+  <section id="floors" class="screen hidden">
+    <header class="app-head">
+      <div class="who">
+        <div id="f-avatar" class="avatar"></div>
+        <div>
+          <div id="f-name" class="me-name"></div>
+          <div id="f-sub" class="muted small"></div>
+        </div>
+      </div>
+      <button id="f-logout" class="head-btn" type="button">로그아웃</button>
+    </header>
+    <main class="content">
+      <h1 class="floor-title">층 선택</h1>
+      <p class="muted floor-sub">배송할 층을 골라 주세요.</p>
+      <div id="floor-list" class="floor-list"></div>
+    </main>
+  </section>
+
+  <!-- 앱 -->
+  <section id="app" class="screen hidden">
+    <header class="app-head">
+      <div class="who">
+        <div id="avatar" class="avatar"></div>
+        <div>
+          <div id="me-name" class="me-name"></div>
+          <div id="me-sub" class="muted small"></div>
+        </div>
+      </div>
+      <div class="head-right">
+        <button id="floor-btn" class="floor-chip" type="button" aria-label="층 바꾸기">4층</button>
+        <button id="logout" class="head-btn" type="button">로그아웃</button>
+      </div>
+    </header>
+    <div id="robot-strip" class="robot-strip">
+      <span id="robot-text"></span>
+      <div id="robot-line" class="line hidden"><div></div></div>
+    </div>
+
+    <main class="content">
+      <div id="tab-home" class="tab">
+        <div id="home-hero"></div>
+        <!-- 로봇 위치 지도(키오스크 길 안내 이동 화면과 같은 방식, src/js/deliveryMap.js) -->
+        <div id="map-card" class="card map-card"></div>
+        <div id="home-extra"></div>
+      </div>
+      <div id="tab-in" class="tab hidden"></div>
+      <div id="tab-out" class="tab hidden"></div>
+      <div id="tab-log" class="tab hidden"></div>
+      <!-- 물품 신청(2026-12-08): 과 → 원무과 메모 / 원무과는 '신청함' -->
+      <div id="tab-req" class="tab hidden"></div>
+    </main>
+
+    <nav class="tabbar">
+      <button data-tab="home" class="on" type="button"><span class="ti ti-home" aria-hidden="true"></span>홈</button>
+      <button data-tab="in" type="button"><span class="ti ti-in" aria-hidden="true"></span>받을 물품<b id="badge-in" class="badge hidden"></b></button>
+      <button data-tab="out" type="button"><span class="ti ti-out" aria-hidden="true"></span>보낸 물품</button>
+      <button data-tab="req" type="button"><span class="ti ti-note" aria-hidden="true"></span><em id="req-tab-label">물품 신청</em><b id="badge-req" class="badge hidden"></b></button>
+      <button data-tab="log" type="button"><span class="ti ti-history" aria-hidden="true"></span>기록</button>
+    </nav>
+  </section>
+
+  <!-- 직원 관리 -->
+  <section id="admin" class="screen hidden">
+    <header class="app-head">
+      <button id="admin-back" class="head-btn back" type="button">뒤로</button>
+      <div class="me-name head-title">직원 관리</div>
+    </header>
+    <main class="content">
+      <div class="card">
+        <h2>직원 추가</h2>
+        <div class="form-grid">
+          <label class="fld"><span>병원 번호</span><input id="st-no" maxlength="12" inputmode="numeric" /></label>
+          <label class="fld"><span>이름</span><input id="st-name" maxlength="20" /></label>
+          <label class="fld"><span>직책</span><select id="st-role"></select></label>
+          <label class="fld"><span>소속</span><select id="st-dept"></select></label>
+        </div>
+        <button id="st-add" class="btn primary block" type="button">직원 추가</button>
+      </div>
+      <div id="staff-list"></div>
+    </main>
+  </section>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script type="module" src="js/delivery.js"></script>
+</body>
+</html>

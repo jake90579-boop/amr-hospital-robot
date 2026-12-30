@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# aml-boot — 전원 ON 자동 시작 연결 고리(홈/eMMC 에 설치: SSD 가 늦게 붙어도 기다렸다가 실행)
+#   GNOME 자동 시작 항목(~/.config/autostart/aml-boot.desktop)이 로그인 직후 부른다 → aml_app.sh boot
+APP=/mnt/ssd/projects/myproject/scripts/aml_app.sh
+for _ in $(seq 1 120); do
+  [ -x "$APP" ] && exec "$APP" boot
+  sleep 1
+done
+echo "$(date '+%F %T') /mnt/ssd 가 2분 안에 안 붙어 자동 시작 못 함" >> "$HOME/aml-boot.log"

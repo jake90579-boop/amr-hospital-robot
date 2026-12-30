@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=AML 시작
+Comment=환자 화면이 꺼졌을 때 — 안내 서버가 돌고 있으면 화면만 다시 띄우고, 꺼져 있으면 서버부터 시작합니다
+Exec=/mnt/ssd/projects/myproject/scripts/aml_app.sh start
+Icon=/mnt/ssd/projects/myproject/src/assets/app-icons/aml-start-512.png
+Terminal=false
+Categories=Utility;
+StartupNotify=false

@@ -1,0 +1,37 @@
+{
+ "id": "/doctor.html",
+ "name": "의사 진료 호출 · AML",
+ "short_name": "의사 진료",
+ "lang": "ko",
+ "start_url": "/doctor.html",
+ "scope": "/doctor.html",
+ "display": "standalone",
+ "background_color": "#ffffff",
+ "theme_color": "#eef2f5",
+ "icons": [
+  {
+   "src": "/assets/app-icons/doctor-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/assets/app-icons/doctor-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "/assets/app-icons/doctor-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/assets/app-icons/doctor-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

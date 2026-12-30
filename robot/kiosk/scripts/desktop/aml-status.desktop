@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=AML 상태
+Comment=병원 안내 로봇 실행 기록 보기
+Exec=/mnt/ssd/projects/myproject/scripts/aml_app.sh status
+Icon=/mnt/ssd/projects/myproject/src/assets/app-icons/aml-status-512.png
+Terminal=false
+Categories=Utility;
+StartupNotify=false

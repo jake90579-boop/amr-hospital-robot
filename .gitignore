@@ -2,6 +2,7 @@
 data/
 # 단, 키오스크 체험 화면의 목적지·경로 자료(환자 정보 아님)는 올린다
 !site/kiosk/app/js/data/
+!robot/kiosk/src/js/data/
 logs/
 *.log
 .admin_pin

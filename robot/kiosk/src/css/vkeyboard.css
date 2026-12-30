@@ -1,0 +1,72 @@
+/* =========================================================================
+   vkeyboard.css — 키오스크 화상 키보드(js/vkeyboard.js). 1920×1080 터치 화면 기준, 고령친화 큰 키.
+   z-index 40: 화면(.screen)보다 위, 자동 초기화·응급 안내 같은 덮개(50)보다 아래.
+   ========================================================================= */
+.vkb {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  background: #ddd6ca;
+  border-top: 1px solid var(--border, #d6cdbf);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, .14);
+  padding: 6px 14px 14px;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.vkb[hidden] { display: none; }
+.vkb-inner { max-width: 1240px; margin: 0 auto; }
+.vkb.num .vkb-inner { max-width: 620px; }
+
+.vkb-bar { display: flex; align-items: center; justify-content: space-between; height: 46px; }
+.vkb-title { font-size: 20px; font-weight: 700; color: var(--text-dim, #6a6156); padding-left: 6px; }
+.vkb-bar .vkb-key.vkb-close {
+  flex: none; height: 40px; padding: 0 18px; font-size: 19px; border-radius: 20px;
+}
+
+.vkb-row { display: flex; gap: 8px; margin-top: 8px; }
+.vkb-row.indent { padding: 0 calc((100% - 72px) / 20); }   /* 둘째 줄 반 칸 들여쓰기 */
+
+.vkb-key {
+  flex: 1 1 0; min-width: 0; height: 74px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface, #fffdf8); color: var(--text, #29231c);
+  border-radius: 12px; box-shadow: 0 2px 0 rgba(0, 0, 0, .22);
+  font-size: 34px; font-weight: 600; line-height: 1;
+  cursor: pointer;
+}
+.vkb.num .vkb-keys .vkb-key { height: 78px; font-size: 38px; }
+.vkb-key.fn { background: #c5bdaf; font-size: 26px; }
+.vkb-key.wide { flex-grow: 1.5; }
+.vkb-key.mid { flex-grow: 1.7; font-size: 24px; }
+.vkb-key.lang { font-size: 23px; }
+.vkb-key.space { flex-grow: 5; font-size: 22px; color: var(--text-dim, #6a6156); }
+.vkb-key.enter { background: var(--primary, #2b6ca0); color: var(--on-primary, #fff); font-size: 26px; }
+.vkb-key.on { background: var(--primary-soft, #e6eef4); color: var(--primary-strong, #1f5680); }
+.vkb-key.down { background: var(--primary-soft, #e6eef4); transform: translateY(2px); box-shadow: none; }
+.vkb-key.enter.down { background: var(--primary-strong, #1f5680); }
+
+/* 일본어 50음표: 5줄 + 아래 줄이라 키를 조금 낮게(화면을 너무 가리지 않게) · 빈칸은 자리만 차지 */
+.vkb.ja .vkb-keys .vkb-key { height: 62px; font-size: 30px; }
+.vkb.ja .vkb-keys .vkb-key.fn { font-size: 26px; }
+.vkb.ja .vkb-keys .vkb-key.mid, .vkb.ja .vkb-keys .vkb-key.space, .vkb.ja .vkb-keys .vkb-key.enter { font-size: 22px; }
+.vkb-key.gap { visibility: hidden; }
+.vkb.ja .vkb-keys .vkb-key.kmod { font-size: 36px; }
+
+/* 중국어: 위 줄 = 친 병음 + 한자 후보(높이 고정 — 후보가 생겼다 사라져도 키보드가 들썩이지 않게) */
+.vkb.zh .vkb-bar { height: 62px; }
+.vkb.zh .vkb-title { flex: none; min-width: 110px; font-size: 24px; color: var(--primary-strong, #1f5680); white-space: nowrap; }
+.vkb-cands { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; margin: 0 12px; overflow: hidden; }
+.vkb-cands .vkb-key { flex: 0 1 auto; height: 54px; min-width: 62px; padding: 0 16px; font-size: 30px; white-space: nowrap; }
+.vkb-cands .vkb-key.first { background: var(--primary-soft, #e6eef4); color: var(--primary-strong, #1f5680); }
+.vkb-cands .vkb-key.cand-nav { min-width: 54px; padding: 0; font-size: 32px; }
+.vkb-cand-msg { font-size: 26px; color: var(--text-dim, #6a6156); }
+
+/* 키보드가 떠 있으면 화면 아래를 비운다(입력칸이 키보드 뒤로 숨지 않게 · 화면은 스스로 스크롤) */
+html.vkb-open .screen { bottom: var(--vkb-h, 0px); }
+
+/* 키보드가 맡은 입력칸: readonly라 커서가 안 보이므로 테두리로 표시 */
+.vkb-target { outline: 3px solid var(--primary, #2b6ca0); outline-offset: 2px; }
+.vkb-full { animation: vkb-shake .25s; }
+@keyframes vkb-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}

@@ -5,7 +5,7 @@
 
 - 사이트: https://jake90579-boop.github.io/amr-hospital-robot/
 
-> 작업 중입니다. 지금은 소개 화면, 3D 맵, 키오스크 체험, 통합 관제가 완성되어 있고, 로봇 시스템은 정리해서 들어올 예정입니다.
+> 사이트(소개 화면, 3D 맵, 키오스크 체험, 통합 관제)와 로봇 시스템이 모두 들어 있습니다. 로봇 시스템 설명은 [robot/README.md](robot/README.md)에 있습니다.
 
 ## 폴더
 
@@ -21,7 +21,8 @@
 | `site/assets/map/` | 3D 모델 `hospital_1f.glb` 와 지도 정보 `map_meta.json`(목적지·경로) |
 | `tools/map3d/` | 로봇 지도(ROS map_server 의 pgm + yaml) → 3D 모델 생성기 |
 | `tools/kiosk_demo/` | 실제 키오스크 화면 → 체험판 복사기 |
-| `robot/` | 로봇 시스템(키오스크 화면·음성·AI 서버, ROS 2 주행 패키지) — 정리해서 넣을 예정 |
+| `robot/` | 로봇 시스템(키오스크 화면·음성·AI 서버·물품 배송, ROS 2 주행 패키지). 보드에서 내보낸 생성물 — [robot/README.md](robot/README.md) |
+| `tools/export_robot.py` | 보드 작업 폴더 → `robot/` 내보내기(민감 정보 제외 + 공개 전 검사) |
 
 ## 3D 맵 다시 만들기
 
@@ -87,3 +88,4 @@ python3 -m http.server 8092 --directory site
 ## 사용한 외부 코드
 
 - [three.js](https://threejs.org/) r170 — MIT 라이선스(`site/vendor/three/LICENSE`)
+- `robot/ros2_ws/src/` 의 공개 드라이버 — 각 폴더의 라이선스를 따릅니다: `sllidar_ros2`·`laser_filters`·`ira_laser_tools`(BSD), `roboteq_controller`(MIT), `differential_drive`(GPLv3), `stella_ahrs`(Apache 2.0).

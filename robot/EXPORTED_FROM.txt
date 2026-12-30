@@ -1,0 +1,4 @@
+이 폴더는 tools/export_robot.py 가 보드의 실제 작업 폴더에서 만든 것입니다. 직접 고치지 마세요.
+내보낸 날: 2026-12-30
+키오스크 원본 커밋: ui-dev 76a2fbe
+ROS 2 패키지: hospital_mission, agv_body, agv_mapping, sllidar_ros2, laser_filters, ira_laser_tools, roboteq_controller_ros-galactic-devel, ros2_differential_drive-ros2, 2th_NtrexAHRS_lib_ROS, llm_package/llm, stt_package/stt

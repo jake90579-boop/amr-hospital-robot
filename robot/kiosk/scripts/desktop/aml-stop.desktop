@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=AML 종료
+Comment=병원 안내 로봇 종료 — 안내 서버와 환자 화면을 끕니다(기본 장치는 유지)
+Exec=/mnt/ssd/projects/myproject/scripts/aml_app.sh stop
+Icon=/mnt/ssd/projects/myproject/src/assets/app-icons/aml-stop-512.png
+Terminal=false
+Categories=Utility;
+StartupNotify=false
