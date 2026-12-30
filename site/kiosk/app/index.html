@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <script src="../demo-bridge.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>키오스크 화면 (체험)</title>
+  <!-- 2026-12-29 리모델링: 예전 스타일(tokens·style)은 legacy 층 → 새 파일들이 선택자 세기와 상관없이 항상 이긴다.
+       theme.css = 공통 색·아이콘, kiosk.css = 환자 화면, staff.css = 의료진 화면(간호사·의사·대기실 호출판). -->
+  <style>
+    @import url("css/tokens.css") layer(legacy);
+    @import url("css/style.css") layer(legacy);
+  </style>
+  <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/vkeyboard.css" />
+  <link rel="stylesheet" href="css/kiosk.css" />
+  <link rel="stylesheet" href="css/staff.css" />
+  <script>
+    // 앱 주소(2026-12-21): /nurse.html · /doctor.html · /callboard.html 은 이 파일(index.html)을 가리키는 링크.
+    //  휴대폰 앱마다 범위(scope)를 따로 두려면 주소 경로가 달라야 해서 만듦(예전엔 모두 '/' 라 배송 앱과 한 앱으로 취급됨).
+    //  주소창만 ?nurse=1 처럼 바꿔(이동 없음) 아래 코드·app.js 가 예전 주소와 똑같이 동작하게 한다.
+    (function () {
+      var m = location.pathname.match(/\/(nurse|doctor|callboard)\.html$/);
+      if (!m || new RegExp('[?&]' + m[1] + '(=|&|$)').test(location.search)) return;
+      var q = location.search ? location.search + '&' : '?';
+      try { history.replaceState(null, '', location.pathname + q + m[1] + '=1' + location.hash); } catch (_) { /* 무시 */ }
+    })();
+    // 의료진·콜보드 주소면 페이지를 그리기 전에 표시 → 환자 첫 화면이 잠깐 보였다 바뀌는 깜빡임 방지.
+    // app.js의 첫 showScreen()에서 이 표시를 지운다.
+    if (/[?&](nurse|admin|doctor|callboard)(=|&|$)/.test(location.search)) {
+      document.documentElement.classList.add('staff-boot');
+    }
+    // 노트북·휴대폰 '앱 설치'(2026-12-04): 의료진 주소마다 다른 앱 정보(이름·아이콘)를 붙인다. 환자 화면(로봇)은 붙이지 않음.
+    (function () {
+      var m = location.search.match(/[?&](nurse|admin|doctor|callboard)(=|&|$)/);
+      if (!m) return;
+      var key = m[1] === 'admin' ? 'nurse' : m[1];
+      var titles = { nurse: '간호사 관리', doctor: '의사 진료', callboard: '대기실 호출판' };
+      var colors = { nurse: '#eef2f5', doctor: '#eef2f5', callboard: '#eef2f5' };   // 휴대폰 상단 막대 = 앱 머리 띠 색(2026-12-29)
+      var add = function (tag, attrs) { var e = document.createElement(tag); for (var k in attrs) e.setAttribute(k, attrs[k]); document.head.appendChild(e); };
+      add('link', { rel: 'manifest', href: 'manifests/' + key + '.json' });
+      add('link', { rel: 'apple-touch-icon', href: 'assets/app-icons/' + key + '-192.png' });
+      add('meta', { name: 'theme-color', content: colors[key] });
+      add('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' });
+      add('meta', { name: 'apple-mobile-web-app-title', content: titles[key] });
+      document.title = titles[key] + ' · AML';
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+    })();
+  </script>
+</head>
+<body>
+  <div id="app">
+
+    <!-- 환자 화면 공통 도구(우상단): 음량 조절 + 언어(국기). 의료진·콜보드 화면에선 숨김.
+         음량은 첫 화면으로 돌아가면 기본(3)으로. 언어는 누르면 UI 글자·음성·답변 언어 전환 -->
+    <div id="top-tools" class="top-tools">
+      <div id="vol-ctrl" class="vol-ctrl">
+        <button id="vol-toggle" class="vol-toggle" type="button" aria-expanded="false">
+          <svg class="vol-icon" viewBox="0 0 30 24" aria-hidden="true">
+            <g id="vol-g">
+              <path class="vol-spk" d="M4 9h4l6-5v16l-6-5H4z"/>
+              <path class="vol-w vol-w1" d="M17.5 9.5a3.5 3.5 0 0 1 0 5"/>
+              <path class="vol-w vol-w2" d="M20 7a7 7 0 0 1 0 10"/>
+              <path class="vol-w vol-w3" d="M22.5 4.5a10.5 10.5 0 0 1 0 15"/>
+              <path class="vol-x" d="M18 8.5l7 7M25 8.5l-7 7"/>
+            </g>
+          </svg>
+        </button>
+        <!-- 펼침(국기와 같은 방식): 버튼 아래로 세로 슬라이더(위=100, 아래=0) + 숫자 -->
+        <div id="vol-panel" class="vol-panel">
+          <div id="vol-slider" class="vol-slider" role="slider" tabindex="0" aria-orientation="vertical"
+               aria-valuemin="0" aria-valuemax="100" aria-valuenow="10">
+            <div class="vol-track"><div class="vol-fill"></div><div class="vol-thumb"></div></div>
+          </div>
+          <output id="vol-val" class="vol-val">10</output>
+        </div>
+      </div>
+      <div class="lang-bar">
+        <button class="lang-flag" data-lang="ko" type="button" lang="ko">한국어</button>
+        <button class="lang-flag" data-lang="en" type="button" lang="en">English</button>
+        <button class="lang-flag" data-lang="ja" type="button" lang="ja">日本語</button>
+        <button class="lang-flag" data-lang="zh" type="button" lang="zh-CN">中文</button>
+      </div>
+    </div>
+
+    <!-- ===== 1. 음성 인식 시작 화면 ===== -->
+    <section id="voice-screen" class="screen patient active">
+
+      <h1 class="voice-title" data-i18n="home.title">무엇을 도와드릴까요?</h1>
+
+      <!-- 1단계: 홈 메뉴 — 큰 박스 2개(접수 왼쪽 · 위치 오른쪽) -->
+      <div id="home-menu" class="home-menu">
+        <button id="intake-btn" class="home-box" type="button">
+          <svg class="home-box-icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="13" y="10" width="38" height="47" rx="5"/><path d="M24 10V6.5h16V10"/><path d="M22 25h20M22 34h20M22 43h11"/></svg>
+          <span class="home-box-title" data-i18n="home.intake">접수 안내</span>
+          <span class="home-box-desc" data-i18n="home.intakeDesc">진료 접수와 진료과 안내</span>
+        </button>
+        <button id="loc-btn" class="home-box" type="button">
+          <svg class="home-box-icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 57S15 42.5 15 28.5a17 17 0 0 1 34 0C49 42.5 32 57 32 57z"/><circle cx="32" cy="28.5" r="6.5"/></svg>
+          <span class="home-box-title" data-i18n="home.location">위치 안내</span>
+          <span class="home-box-desc" data-i18n="home.locationDesc">가실 곳까지 함께 가 드려요</span>
+        </button>
+      </div>
+
+      <!-- 2단계: 위치 안내용 마이크(처음엔 숨김. 위치 안내 선택 시 표시) -->
+      <div id="mic-area" hidden>
+        <button id="mic-btn" class="mic-btn" type="button" aria-label="음성 인식 시작">
+          <span class="mic-ico">🎤</span>
+        </button>
+        <p class="voice-hint" data-i18n="mic.hint">버튼을 누르고 가고 싶은 곳을 말씀하세요</p>
+
+        <!-- 개발용(마이크 없이 위치 테스트): URL 에 ?dev=1 일 때만 표시. -->
+        <form id="dev-input" class="dev-input" hidden>
+          <input id="dev-text" type="text" autocomplete="off"
+                 placeholder="개발용 · 예) 내과 어디예요" />
+          <button type="submit">질문</button>
+        </form>
+
+        <button class="btn-ghost" data-nav="voice-screen" type="button" data-i18n="btn.back">뒤로</button>
+      </div>
+    </section>
+
+    <!-- ===== 2. 듣는 중 화면 ===== -->
+    <section id="listening-screen" class="screen patient">
+      <div class="wave" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <!-- 제목·안내는 app.js 가 음성 단계(안내 중 → 지금 말씀하세요 → 듣고 있어요 → 알아듣는 중)에 맞춰 바꿈(2026-12-29) -->
+      <h2 id="listening-title" class="listening-title" data-i18n="listen.q">어디로 안내해 드릴까요?</h2>
+      <p id="listening-sub" class="listening-sub" data-i18n="listen.ex">예) 내과, 화장실, 원무과</p>
+
+      <button class="btn-ghost" data-nav="voice-screen" type="button" data-i18n="btn.cancel">취소</button>
+    </section>
+
+    <!-- ===== 2-d. 접수: 환자 정보 입력 화면 (초진/재진) ===== -->
+    <section id="form-screen" class="screen patient">
+      <div id="form-steps" class="steps flow-steps"></div>
+      <h2 id="form-title" class="listening-title"></h2>
+      <form id="patient-form" class="patient-form">
+        <input id="f-name" type="text" autocomplete="off" placeholder="이름" data-i18n-ph="ph.name" />
+        <!-- 주민번호: 숫자당 한 칸(세그먼트). 재진은 뒤 6칸이 * 고정. JS가 칸을 생성. -->
+        <div id="f-rrn" class="rrn-seg" role="group" aria-label="주민등록번호"></div>
+        <div id="f-contact-row">
+          <input id="f-contact" type="text" autocomplete="off" inputmode="tel"
+                 placeholder="연락처 (예: 010-1234-5678)" data-i18n-ph="ph.contact" />
+        </div>
+        <button type="submit" data-i18n="btn.confirm">확인</button>
+      </form>
+      <p id="form-msg" class="form-msg"></p>
+      <div class="nav-row">
+        <button id="form-back" class="btn-ghost" type="button" data-i18n="btn.back">뒤로</button>
+        <button class="btn-ghost" data-nav="voice-screen" type="button" data-i18n="btn.home">처음으로</button>
+      </div>
+    </section>
+
+    <!-- ===== 의료진 화면(2026-12-29 리모델링): 모두 같은 틀 — 위 머리 띠(화면 이름·할 일 버튼) + 본문(왼쪽 정렬, 최대 1040px) ===== -->
+
+    <!-- ===== 관리자 PIN 게이트 (?nurse=1·?doctor=1 공용, PIN 설정 시) ===== -->
+    <section id="admin-gate" class="screen staff">
+      <header class="staff-head">
+        <div class="staff-id"><h2 id="gate-app" class="staff-title">의료진 확인</h2></div>
+      </header>
+      <div class="staff-main gate-main">
+        <form id="gate-form" class="gate-form">
+          <label class="fld" for="gate-pin"><span>PIN 번호</span></label>
+          <input id="gate-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="숫자 입력" />
+          <button type="submit" class="s-btn main">들어가기</button>
+        </form>
+        <p id="gate-msg" class="gate-msg" role="alert"></p>
+      </div>
+    </section>
+
+    <!-- ===== 관리자(간호사): 탭 3페이지 (URL ?nurse=1, 예전 ?admin=1도 호환) ===== -->
+    <section id="admin-screen" class="screen staff">
+      <header class="staff-head">
+        <div class="staff-id">
+          <h2 class="staff-title">간호사 관리</h2>
+          <p id="admin-summary" class="staff-sub"></p>
+        </div>
+        <button id="admin-refresh" class="s-btn ico-refresh" type="button">새로고침</button>
+        <!-- 탭: 환자 데이터셋 / 예약 명단 / 대기 현황 (숫자 = 건수) -->
+        <nav class="admin-tabs" aria-label="화면 고르기">
+          <button class="admin-tab active" data-page="patients" type="button">환자 목록<span id="tabn-patients" class="tab-n"></span></button>
+          <button class="admin-tab" data-page="reservations" type="button">예약 명단<span id="tabn-reservations" class="tab-n"></span></button>
+          <button class="admin-tab" data-page="waitlist" type="button">대기 현황<span id="tabn-waitlist" class="tab-n"></span></button>
+        </nav>
+      </header>
+
+      <div class="staff-main">
+        <!-- 페이지 1: 환자 데이터셋 -->
+        <div id="page-patients" class="admin-page">
+          <div class="admin-sort cols-patients" data-for="patients">
+            <span class="sort-label">정렬</span>
+            <button class="sort-btn active" data-sort="name" type="button">이름</button>
+            <button class="sort-btn" data-sort="rrn" type="button">주민번호</button>
+            <button class="sort-btn" data-sort="contact" type="button">전화번호</button>
+          </div>
+          <div id="admin-patients"></div>
+        </div>
+
+        <!-- 페이지 2: 예약 명단 -->
+        <div id="page-reservations" class="admin-page" hidden>
+          <form id="reservation-form" class="resv-form">
+            <h3 class="resv-title">예약 등록</h3>
+            <label class="fld"><span>환자 이름</span><input id="adm-name" type="text" autocomplete="off" /></label>
+            <label class="fld"><span>주민번호</span><input id="adm-rrn" type="text" autocomplete="off" inputmode="numeric" maxlength="14" placeholder="숫자만" /></label>
+            <label class="fld"><span>진료과</span><select id="adm-dept"><option value="">고르세요</option></select></label>
+            <label class="fld"><span>날짜</span><input id="adm-date" type="date" autocomplete="off" /></label>
+            <label class="fld"><span>시간</span><input id="adm-time" type="time" autocomplete="off" step="600" /></label>
+            <label class="fld fld-wide"><span>다음 예약 증상·사유</span><input id="adm-symptom" type="text" autocomplete="off" placeholder="예) 정기검진, 배탈·설사 처방 후 재진료" /></label>
+            <button type="submit" class="s-btn main">예약 저장</button>
+          </form>
+          <div class="admin-sort cols-resv" data-for="reservations">
+            <span class="sort-label">정렬</span>
+            <button class="sort-btn active" data-sort="name" type="button">이름</button>
+            <button class="sort-btn" data-sort="rrn" type="button">주민번호</button>
+            <button class="sort-btn" data-sort="contact" type="button">전화번호</button>
+            <span class="sort-col">예약 내용</span>
+          </div>
+          <div id="admin-reservations"></div>
+        </div>
+
+        <!-- 페이지 3: 대기 현황 -->
+        <div id="page-waitlist" class="admin-page" hidden>
+          <div id="admin-body" class="wl-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 의사용 화면 (URL ?doctor=1 → PIN → 진료과 선택) — 한국어 고정 ===== -->
+    <section id="doctor-screen" class="screen staff">
+      <header class="staff-head">
+        <div class="staff-id"><h2 class="staff-title">의사 진료</h2></div>
+      </header>
+      <div class="staff-main">
+        <!-- 진료과 선택 -->
+        <div id="doctor-dept-select">
+          <h3 class="s-h">진료과를 고르세요</h3>
+          <div id="doctor-dept-btns" class="doc-dept-grid"></div>
+        </div>
+        <!-- 대기 목록 -->
+        <div id="doctor-queue" hidden>
+          <div class="doc-head">
+            <h3 id="doctor-dept-name" class="s-h"></h3>
+            <button id="doctor-switch" class="s-btn" type="button">진료과 바꾸기</button>
+          </div>
+          <div id="doctor-active" class="doc-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 콜보드: 대기실 공용 모니터 (URL ?callboard=1, 공개·순번만) ===== -->
+    <section id="callboard-screen" class="screen staff board">
+      <header class="staff-head board-head">
+        <h1 class="staff-title">진료 호출 안내</h1>
+        <p class="board-hint">내 번호가 파란색으로 바뀌면 진료실로 들어오세요</p>
+      </header>
+      <div id="callboard-body" class="board-body"></div>
+    </section>
+
+    <!-- ===== 2-c. 수속 안내: 증상/진료과 입력 화면 (S-04) ===== -->
+    <section id="intake-screen" class="screen patient">
+      <div id="intake-steps" class="steps flow-steps"></div>
+      <h2 class="listening-title" data-i18n="interview.title">증상을 설명해주세요</h2>
+      <p class="listening-sub" data-i18n="ph.symptom">예) 머리가 아프고 열이 나요</p>
+      <!-- AI 대화형 문진: 고정 높이 대화창. 새 메시지가 아래에 붙고 오래된 메시지는 위로 밀려 가려짐 -->
+      <div class="chat-panel">
+        <!-- 대화가 아직 없을 때 안내(2026-12-29) — 빈 창이 고장처럼 보이지 않게 -->
+        <p class="chat-empty" data-i18n="interview.empty">말씀하신 내용이 여기에 글자로 나와요</p>
+        <div id="interview-log" class="chat-log" aria-live="polite"></div>
+        <!-- 음성 전용(2026-10-13): 지금 무엇을 하는지(안내 중/듣는 중/확인 중) 상태 표시 -->
+        <div id="iv-mic" class="chat-mic" data-state="idle" role="status" aria-live="polite">
+          <span class="chat-mic-ico" aria-hidden="true"></span><span class="chat-mic-text"></span>
+        </div>
+        <!-- 타자 입력은 숨김(음성 전용). 마이크 없는 노트북 시험용으로만 ?dev=1 일 때 표시 -->
+        <form id="intake-form" class="chat-input" hidden>
+          <input id="intake-text" type="text" autocomplete="off" placeholder="예) 머리가 아프고 열이 나요" data-i18n-ph="ph.symptom" />
+          <button type="submit" data-i18n="intake.submit">입력</button>
+        </form>
+      </div>
+      <div class="nav-row">
+        <button id="intake-back" class="btn-ghost" type="button" data-i18n="btn.back">뒤로</button>
+        <button class="btn-ghost" data-nav="voice-screen" type="button" data-i18n="btn.home">처음으로</button>
+      </div>
+    </section>
+
+    <!-- ===== 2-b. 재질문 화면 (못 찾음 / 저신뢰 확인 / 인식 실패) ===== -->
+    <section id="retry-screen" class="screen patient">
+      <!-- 접수 흐름에서 쓰일 때만 스텝 표시(위치 안내 흐름에선 비움) -->
+      <div id="retry-steps" class="steps flow-steps"></div>
+      <h2 id="retry-msg" class="listening-title"></h2>
+      <!-- 문진 종합 시 환자에게 보여줄 증상 리캡(환자 언어). 비면 숨김 -->
+      <p id="retry-recap" class="interview-recap"></p>
+      <div id="retry-choices" class="demo-chips"></div>
+      <p id="retry-note" class="disclaimer"></p>
+      <div class="nav-row">
+        <!-- 뒤로: 호출측이 되돌아갈 곳을 넘겨줄 때만 표시(현재 문진 결과 화면 → 증상 입력) -->
+        <button id="retry-back" class="btn-ghost" type="button" data-i18n="btn.back" hidden>뒤로</button>
+        <button class="btn-ghost" data-nav="voice-screen" type="button" data-i18n="btn.home">처음으로</button>
+      </div>
+    </section>
+
+    <!-- ===== 2-e. 응급 분기 화면 (트리아지·접수 안 함) ===== -->
+    <section id="emergency-screen" class="screen patient">
+      <div class="emg-icon" aria-hidden="true"></div>
+      <h1 id="emg-title" class="emg-title"></h1>
+      <p id="emg-sub" class="emg-sub"></p>
+      <div class="emg-btns">
+        <button id="emg-call" class="btn-emg" type="button"></button>
+        <button class="btn-ghost" data-nav="voice-screen" type="button" data-i18n="btn.home">처음으로</button>
+      </div>
+    </section>
+
+    <!-- ===== 2-f. 환자 대기 현황 화면 (접수 완료 후) ===== -->
+    <section id="wait-screen" class="screen patient">
+      <div id="wait-steps" class="steps flow-steps"></div>
+      <h2 id="wait-title" class="listening-title"></h2>
+      <!-- 병원 번호표 형식: 접수번호 / 큰 숫자 / 대기인수 -->
+      <div id="wait-ticket" class="wait-ticket">
+        <span id="wait-ticket-label" class="wait-ticket-label"></span>
+        <span id="wait-ticket-num" class="wait-ticket-num"></span>
+      </div>
+      <p id="wait-ahead" class="wait-ahead"></p>
+      <p id="wait-status" class="wait-status"></p>
+      <div class="wait-btns">
+        <button id="wait-guide" class="btn-secondary" type="button"></button>
+        <button class="btn-ghost" data-nav="voice-screen" type="button" data-i18n="btn.home">처음으로</button>
+      </div>
+    </section>
+
+    <!-- ===== 3. 결과(지도) 화면 ===== -->
+    <section id="result-screen" class="screen patient">
+      <div class="map-wrap" id="map-wrap">
+        <img id="map-img" src="assets/flat_map_guide.png" alt="안내도" />
+        <div id="floor-badge" class="floor-badge"></div>
+        <div id="hl" class="highlight"></div>
+      </div>
+      <div class="result-panel">
+        <p id="result-banner" class="result-banner"></p>
+        <p id="confirm-q" class="confirm-q"></p>
+        <div class="confirm-btns">
+          <button id="yes-btn" class="btn-yes" type="button">네</button>
+          <button id="no-btn" class="btn-no" type="button">아니오</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 4. 이동 중 화면 ===== -->
+    <section id="moving-screen" class="screen patient">
+      <!-- 결과 화면과 같은 안내도 위에서 로봇 머리가 복도를 따라 이동한다.
+           위치는 실제 진행률(남은 거리 기반)로 정해지고, 경로는 모식이다. -->
+      <div class="map-wrap" id="move-map-wrap">
+        <img id="move-map-img" src="assets/flat_map_guide.png" alt="안내도" />
+        <div id="move-floor-badge" class="floor-badge"></div>
+        <div id="move-hl" class="highlight"></div>
+        <div id="robot-marker" class="robot-marker">🤖</div>
+      </div>
+      <h2 id="moving-msg" class="moving-msg">이동합니다</h2>
+      <p id="moving-sub" class="moving-sub"></p>
+      <button id="done-btn" class="btn-ghost hidden" type="button">처음으로</button>
+    </section>
+
+    <!-- 로딩(확인 중) 오버레이 -->
+    <div id="loading-modal" class="idle-modal" hidden>
+      <div class="idle-box">
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="loading-msg" class="idle-msg"></p>
+      </div>
+    </div>
+
+    <!-- 무조작 자동 리셋 확인 오버레이 -->
+    <div id="idle-modal" class="idle-modal" hidden>
+      <div class="idle-box">
+        <p id="idle-msg" class="idle-msg"></p>
+        <button id="idle-continue" class="btn-primary" type="button"></button>
+      </div>
+    </div>
+
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+  <!-- 터치 화면 한글 키보드(보드 키오스크 창 ?vkb=1 · 보드 안 터치일 때만) -->
+  <script type="module" src="js/vkeyboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>키오스크 체험 — AMR 병원 안내 로봇</title>
+  <meta name="description" content="병원 안내 로봇의 키오스크 화면을 브라우저에서 그대로 써 보는 체험. 말하면 브라우저가 알아듣고, 로봇은 3D 지도에서 움직입니다.">
+  <meta name="theme-color" content="#eef2f5">
+  <link rel="stylesheet" href="../assets/css/site.css">
+  <link rel="stylesheet" href="kiosk-demo.css">
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three/three.module.min.js", "three/addons/": "../vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <header class="site-head">
+    <a class="brand" href="../">AMR 병원 안내 로봇</a>
+    <nav class="site-nav" aria-label="사이트 메뉴">
+      <a href="../monitor/">통합 관제</a>
+      <a href="./" aria-current="page">키오스크 체험</a>
+      <a href="../map/">3D 맵</a>
+    </nav>
+  </header>
+
+  <main class="kd">
+    <section class="kd-stage" id="kd-stage" aria-label="키오스크 화면">
+      <div class="kd-frame" id="kd-frame">
+        <iframe id="kiosk" title="키오스크 화면(체험)" allow="microphone; autoplay"></iframe>
+        <div class="kd-start" id="kd-start">
+          <div class="kd-start-box">
+            <h1>키오스크 체험</h1>
+            <p>병원에 놓인 키오스크 화면 그대로입니다. 시작하면 안내 음성이 나오고, 화면 아래 띠가 <b class="go">초록색</b>으로 바뀌면 말하면 됩니다.</p>
+            <button class="btn main" type="button" id="kd-start-btn">체험 시작</button>
+            <p class="kd-start-sub">마이크가 없어도 <span class="side-word">오른쪽</span> ‘말 대신 글자로’에 입력해서 할 수 있습니다.</p>
+          </div>
+        </div>
+        <button class="btn kd-exit" type="button" id="kd-exit" hidden>작게 보기</button>
+      </div>
+      <div class="kd-under">
+        <p>접수 안내는 증상을 말하면 진료과를 골라 대기 순번을 줍니다. 위치 안내는 가고 싶은 곳을 말하면 로봇이 데려다줍니다.</p>
+        <button class="btn" type="button" id="kd-full">크게 보기</button>
+      </div>
+    </section>
+
+    <aside class="kd-side">
+      <section class="kd-card" aria-labelledby="map-h">
+        <h2 id="map-h">로봇 위치</h2>
+        <div id="kd-map" class="kd-map" role="img" aria-label="병원 1층 3D 지도와 로봇 위치"></div>
+      </section>
+
+      <section class="kd-card" aria-labelledby="ear-h">
+        <h2 id="ear-h">말 대신 글자로</h2>
+        <p class="kd-ear" id="kd-ear" aria-live="polite">체험 시작을 누르세요.</p>
+        <form class="kd-type" id="kd-type" autocomplete="off">
+          <label class="sr-only" for="kd-input">로봇에게 할 말</label>
+          <input id="kd-input" type="text" placeholder="예: 내과 어디예요?" enterkeyhint="send">
+          <button class="btn main" type="submit">보내기</button>
+        </form>
+        <div class="kd-chips" id="kd-chips" aria-label="예시 문장">
+          <button type="button">내과 어디예요?</button>
+          <button type="button">화장실 가고 싶어요</button>
+          <button type="button">머리가 아프고 열이 나요</button>
+          <button type="button">네</button>
+          <button type="button">아니요</button>
+          <button type="button">처음으로</button>
+        </div>
+      </section>
+
+      <section class="kd-card kd-log-card" aria-labelledby="log-h">
+        <h2 id="log-h">로봇이 하는 일</h2>
+        <ol class="kd-log" id="kd-log" aria-live="polite"></ol>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="site-foot">
+    <p>체험에서 입력한 이름, 주민번호, 연락처는 이 브라우저 안에서만 쓰이고 어디에도 저장하거나 보내지 않습니다. 실제 정보 대신 아무 값이나 넣으세요(주민번호는 숫자 13자리면 됩니다).
+      음성 인식과 음성 합성은 브라우저 기능을 쓰므로, 브라우저에 따라 목소리가 브라우저 회사의 서버에서 처리될 수 있습니다. 실제 로봇은 인터넷 없이 보드 안에서 처리합니다.</p>
+  </footer>
+
+  <script type="module" src="kiosk-demo.js"></script>
+</body>
+</html>

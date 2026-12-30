@@ -1,0 +1,400 @@
+/* =========================================================================
+   kiosk.css — 환자 화면 새 디자인(2026-12-29 리모델링 시안)
+   기준 다섯 가지: 난잡하지 않게 · 직관적으로 · 잘 보이게 · 친절하게 · 일관되게.
+
+   모든 환자 화면이 같은 틀:
+     ┌ 위 띠  : 왼쪽 = 뒤로/처음으로, 가운데 = 진행 단계, 오른쪽 = 언어·음량
+     │ 본문   : 질문은 늘 왼쪽 위 같은 자리, 왼쪽 정렬
+     └ 아래 띠: 말할 차례 표시등(주황 = 안내 중 · 초록 = 지금 말씀하세요 · 파랑 = 알아듣는 중)
+   버튼은 세 가지뿐: 주 버튼(파랑 채움) · 선택 칸(회색 큰 칸) · 이동(위 띠의 흰 버튼).
+   그림자 없음, 모서리는 한 값(16px), 이모지 대신 선 그림.
+
+   예전 tokens.css·style.css 는 index.html 에서 legacy 층으로 불러온다 →
+   이 파일의 규칙이 선택자 세기와 상관없이 항상 이긴다(단, 예전 !important 는 예전 것이 이김).
+   ========================================================================= */
+
+
+/* 색·크기·아이콘 값은 theme.css(환자·의료진·배송 화면 공통) */
+
+/* hidden 속성은 언제나 숨김(아래에서 display 를 정한 요소도) */
+[hidden] { display: none !important; }
+
+html, body { background: var(--paper); color: var(--ink); }
+/* 한국어는 단어 중간에서 줄을 바꾸지 않음("시 / 작할까요" 방지). 일본어·중국어는 글자 단위가 맞으므로 그대로 */
+html:lang(ko) .screen.patient, html:lang(ko) .voice-status, html:lang(ko) .voice-ask { word-break: keep-all; overflow-wrap: anywhere; }
+body { -webkit-font-smoothing: antialiased; }
+
+
+/* =========================================================================
+   틀: 위 띠 · 본문 · 아래 띠
+   ========================================================================= */
+/* 위 띠 바탕(환자 화면에서만) */
+#app::before {
+  content: ""; position: fixed; left: 0; right: 0; top: 0; height: var(--top-h); z-index: 0;
+  background: var(--zone);
+}
+#app:has(> :is(#admin-gate, #admin-screen, #doctor-screen, #callboard-screen).active)::before,
+html.staff-boot #app::before { display: none; }
+
+.screen.patient {
+  z-index: 1;
+  padding: calc(var(--top-h) + var(--pad-y)) var(--gutter) calc(var(--bot-h) + var(--pad-y) / 2);
+  align-items: flex-start; justify-content: safe center; text-align: left;
+  gap: var(--gap);
+}
+/* 배치(2026-12-29 보완): 내용 묶음(질문 + 답하는 자리)은 위아래 띠 사이 세로 가운데. 왼쪽 정렬은 그대로.
+   답하는 자리(선택 칸·첫 화면 칸·대화창)는 남은 높이에 맞춰 커져서 화면이 한쪽으로 쏠리지 않게.
+   정보 입력 화면만 위에서부터(터치 키보드가 아래 절반에 열림). */
+#form-screen { justify-content: flex-start; }
+/* 음성을 쓰지 않는 화면은 아래 띠 자리를 비우지 않음 */
+#voice-screen, #form-screen { padding-bottom: var(--pad-y); }
+
+/* 질문(화면 제목) — 모든 화면 같은 크기·같은 자리 */
+.screen.patient :is(.voice-title, .listening-title, .moving-msg, .emg-title, #result-banner) {
+  margin: 0; max-width: 100%;
+  font-size: var(--t-q); font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; color: var(--ink);
+  text-align: left;
+}
+.screen.patient :is(.listening-sub, .moving-sub, .voice-hint, .emg-sub) {
+  margin: 0; font-size: var(--t-body); line-height: 1.45; color: var(--ink-2); text-align: left; max-width: 100%;
+}
+
+/* ---- 위 띠: 이동 버튼(뒤로·처음으로·취소) — 화면마다 같은 자리(왼쪽 위) ---- */
+.screen.patient .nav-row {
+  position: absolute; top: calc((var(--top-h) - var(--nav-h)) / 2); left: var(--gutter);
+  display: flex; gap: 12px; margin: 0; z-index: 2;
+}
+.screen.patient > .btn-ghost, #wait-screen .wait-btns > .btn-ghost,
+#emergency-screen .emg-btns > .btn-ghost, #moving-screen #done-btn {
+  position: absolute; top: calc((var(--top-h) - var(--nav-h)) / 2); left: var(--gutter); z-index: 2;
+}
+.screen.patient .btn-ghost {
+  height: var(--nav-h); min-height: 0; margin: 0; padding: 0 28px 0 20px;
+  display: inline-flex; align-items: center; gap: 10px;
+  background: var(--paper); color: var(--ink); border: 2px solid var(--line); border-radius: var(--r);
+  font-size: var(--t-small); font-weight: 700; line-height: 1; cursor: pointer;
+}
+.screen.patient .btn-ghost:active { background: var(--brand-soft); border-color: var(--brand); }
+.screen.patient .btn-ghost.hidden { display: none !important; }
+.screen.patient .btn-ghost::before { content: ""; flex: none; width: 1.15em; height: 1.15em; background: currentColor;
+  -webkit-mask: var(--ico, none) center / contain no-repeat; mask: var(--ico, none) center / contain no-repeat; }
+.screen.patient .btn-ghost[data-i18n="btn.home"], #done-btn { --ico: var(--ico-home); }
+.screen.patient .btn-ghost[data-i18n="btn.back"] { --ico: var(--ico-back); }
+.screen.patient .btn-ghost[data-i18n="btn.cancel"] { --ico: var(--ico-close); }
+
+/* ---- 위 띠: 진행 단계(접수 흐름) — 가운데 ---- */
+.screen.patient .flow-steps {
+  position: absolute; top: calc((var(--top-h) - var(--nav-h)) / 2); left: 50%; transform: translateX(-50%);
+  height: var(--nav-h); margin: 0; flex-wrap: nowrap; gap: 14px; z-index: 2;
+}
+.screen.patient .flow-steps:empty { display: none; }
+.screen.patient .step { gap: 10px; font-size: var(--t-small); font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.screen.patient .step .step-dot {
+  width: min(44px, 4.1vh); height: min(44px, 4.1vh); font-size: min(22px, 2.1vh); font-weight: 700;
+  background: var(--paper); color: var(--ink-2); border: 2px solid var(--line);
+}
+.screen.patient .step.active { color: var(--brand); }
+.screen.patient .step.active .step-dot { background: var(--brand); color: #fff; border-color: var(--brand); }
+.screen.patient .step.done .step-dot { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); }
+.screen.patient .step-sep { width: min(48px, 2.6vw); height: 3px; background: var(--line); }
+.screen.patient .step-sep.done { background: var(--brand); }
+
+/* ---- 위 띠: 언어·음량(오른쪽) ---- */
+.top-tools {
+  top: calc((var(--top-h) - var(--nav-h)) / 2); right: var(--gutter); gap: 12px; align-items: flex-start;
+}
+.lang-flag, .vol-toggle {
+  height: var(--nav-h); min-width: var(--nav-h); padding: 0 22px;
+  font-family: inherit; font-size: var(--t-small); font-weight: 700; line-height: 1; color: var(--ink);
+  background: var(--paper); border: 2px solid var(--line); border-radius: var(--r); box-shadow: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+}
+.vol-toggle { padding: 0 18px; font-size: min(30px, 2.8vh); }
+.vol-ctrl:not(.open)::after, .lang-bar:not(.open)::after { display: none; }
+/* 접힘(첫 화면 밖): 현재 언어 + 아래 화살표 */
+.lang-bar:not(.open) .lang-flag:not(.active) { display: none; }
+.lang-bar:not(.open) .lang-flag.active::after {
+  content: ""; width: 0.9em; height: 0.9em; background: currentColor;
+  -webkit-mask: var(--ico-down) center / contain no-repeat; mask: var(--ico-down) center / contain no-repeat;
+}
+/* 펼침: 아래로 목록 */
+.lang-bar.open::before, .vol-ctrl.open::before {
+  background: var(--paper); border: 2px solid var(--line); border-radius: var(--r); box-shadow: 0 12px 32px rgba(28, 35, 43, 0.18);
+}
+.lang-bar.open .lang-flag { justify-content: flex-start; min-width: min(200px, 18vh); }
+.lang-bar.open .lang-flag.active { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+.vol-toggle[aria-expanded="true"] { background: var(--brand-soft); border-color: var(--brand); }
+/* 첫 화면: 4개 언어를 늘 펼쳐서 보여 줌(외국인이 바로 찾게) — 현재 언어는 파랑 */
+#app:has(#voice-screen.active) .lang-bar { flex-direction: row; gap: 10px; }
+#app:has(#voice-screen.active) .lang-bar .lang-flag, #app:has(#voice-screen.active) .lang-bar:not(.open) .lang-flag:not(.active) { display: inline-flex; }
+#app:has(#voice-screen.active) .lang-bar::before { display: none; }
+#app:has(#voice-screen.active) .lang-bar .lang-flag.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+#app:has(#voice-screen.active) .lang-bar .lang-flag.active::after { display: none; }
+#app:has(#voice-screen.active) .lang-bar.open .lang-flag { min-width: var(--nav-h); justify-content: center; }
+
+/* ---- 아래 띠: 말할 차례 표시등 ---- */
+.voice-glow { display: none !important; }    /* 화면 테두리 빛은 없앰 — 표시는 아래 띠 한 곳 */
+.voice-status {
+  left: 0; right: 0; bottom: 0; transform: none; min-width: 0; max-width: none;
+  height: var(--bot-h); padding: 0 var(--gutter); gap: 28px;
+  border: 0; border-radius: 0; box-shadow: none;
+  background: var(--zone); color: var(--ink-2);
+}
+.vs-ico {
+  width: min(80px, 7.4vh); height: min(80px, 7.4vh); background: var(--paper); color: inherit; font-size: 0;
+}
+.vs-ico::before {
+  content: "" !important; width: 52%; height: 52%; background: currentColor;
+  -webkit-mask: var(--ico, none) center / contain no-repeat; mask: var(--ico, none) center / contain no-repeat;
+}
+.vs-main { font-size: var(--t-lead); font-weight: 700; line-height: 1.2; }
+.vs-sub { font-size: var(--t-small); font-weight: 500; line-height: 1.35; }
+.vs-bar { top: 0; bottom: auto; height: 6px; background: rgba(255, 255, 255, 0.7); }
+/* 안내 중: 주황 + 빗금 마이크 */
+.voice-status[data-state="speaking"] { background: var(--hold); color: var(--hold-ink); }
+.voice-status[data-state="speaking"] .vs-ico::before { display: none; }
+.voice-status[data-state="speaking"] .vs-micoff { width: 58%; height: 58%; stroke-width: 2.1; }
+.vs-micoff .vs-slash-gap { stroke: var(--paper); }
+/* 마이크 여는 중 */
+.voice-status[data-state="wait"] { --ico: var(--ico-mic); }
+/* 지금 말씀하세요 · 듣고 있어요: 초록 */
+.voice-status:is([data-state="open"], [data-state="speech"]) { background: var(--go); color: #fff; --ico: var(--ico-mic); }
+.voice-status:is([data-state="open"], [data-state="speech"]) .vs-ico { color: var(--go); }
+/* 알아듣는 중: 파랑 */
+.voice-status[data-state="think"] { background: var(--brand); color: #fff; --ico: var(--ico-dots); }
+.voice-status[data-state="think"] .vs-ico { color: var(--brand); }
+
+/* 멈춤(두 번 못 알아들음): 같은 아래 띠 자리에 '말하기' 버튼 + 안내 */
+.voice-ask {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 41;
+  height: var(--bot-h); margin: 0; padding: 0 var(--gutter); gap: 28px;
+  display: flex; align-items: center; justify-content: flex-start; flex-wrap: nowrap;
+  background: var(--zone); color: var(--ink); text-align: left;
+  font-size: var(--t-body); font-weight: 700;
+}
+.voice-ask .va-mic, .screen.patient .voice-ask .va-mic.chip {
+  order: -1; height: min(88px, 8.2vh); min-height: 0; padding: 0 36px 0 28px; gap: 12px;
+  background: var(--brand); color: #fff; border: 0; border-radius: var(--r);
+  font-size: var(--t-body); font-weight: 700;
+}
+.voice-ask .va-mic::before {
+  content: ""; width: 1.1em; height: 1.1em; background: currentColor;
+  -webkit-mask: var(--ico-mic) center / contain no-repeat; mask: var(--ico-mic) center / contain no-repeat;
+}
+
+/* =========================================================================
+   버튼 세 가지
+   ========================================================================= */
+/* 선택 칸(장소·진료과·네/아니요): 회색 큰 칸, 왼쪽 정렬 */
+.screen.patient .chip, .screen.patient :is(.btn-yes, .btn-no) {
+  min-height: var(--btn-h); margin: 0; padding: 0 32px;
+  display: flex; align-items: center; gap: 14px; text-align: left;
+  background: var(--zone); color: var(--ink); border: 2px solid transparent; border-radius: var(--r); box-shadow: none;
+  font-size: var(--t-choice); font-weight: 700; line-height: 1.2; cursor: pointer;
+}
+.screen.patient .chip:active, .screen.patient .btn-no:active { background: var(--brand-soft); border-color: var(--brand); }
+/* 추천·네 = 주 버튼(파랑 채움) */
+.screen.patient .chip.primary, .screen.patient .btn-yes { background: var(--brand); color: #fff; }
+.screen.patient .chip.primary:active, .screen.patient .btn-yes:active { background: var(--brand-strong); }
+/* 다시 말하기: 흰 칸 + 파랑 테두리 + 마이크 */
+.screen.patient .chip.chip-mic { background: var(--paper); color: var(--brand); border-color: var(--brand); }
+.screen.patient .chip.chip-mic::before, .screen.patient #wait-guide::before {
+  content: ""; flex: none; width: 1.1em; height: 1.1em; background: currentColor;
+  -webkit-mask: var(--ico-mic) center / contain no-repeat; mask: var(--ico-mic) center / contain no-repeat;
+}
+/* 아래 띠에 '말하기' 버튼이 나와 있으면 같은 일을 하는 칸은 숨김(버튼 하나만) */
+#retry-screen:has(#voice-ask:not([hidden])) .chip-mic { display: none; }
+
+/* 주 버튼(확인 등) */
+.screen.patient .patient-form button, .idle-box .btn-primary {
+  min-height: min(88px, 8.2vh); border-radius: var(--r); box-shadow: none;
+  background: var(--brand); color: #fff; font-size: var(--t-body); font-weight: 700;
+}
+
+/* =========================================================================
+   화면별
+   ========================================================================= */
+/* ---- 첫 화면 ---- */
+#voice-screen .voice-title { margin-bottom: calc(var(--gap) / 2); }
+.home-menu {
+  width: 100%; flex: 1 1 auto; min-height: 0; max-height: min(680px, 63vh);
+  display: grid; grid-template-columns: 1fr 1fr; gap: min(40px, 2.1vw);
+}
+.home-box {
+  min-height: 0; height: 100%; margin: 0;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 10px;
+  padding: min(48px, 4.4vh) min(56px, 2.9vw); text-align: left;
+  background: var(--brand-soft); color: var(--ink); border: 3px solid var(--brand); border-radius: var(--r); box-shadow: none;
+}
+.home-box:hover { background: var(--brand-soft); }
+.home-box:active { background: #d2e2f3; transform: none; }
+.home-box-icon {
+  width: min(128px, 11.8vh); height: min(128px, 11.8vh); margin: 0 0 min(28px, 2.6vh) -8px;
+  fill: none; stroke: var(--brand); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round;
+}
+.home-box-title { font-size: var(--t-q); font-weight: 700; color: var(--ink); line-height: 1.2; letter-spacing: -0.02em; }
+.home-box-desc { font-size: var(--t-body); color: var(--ink-2); line-height: 1.4; }
+
+/* ---- 듣기 화면(위치 안내) ---- */
+#listening-screen .listening-title { order: 1; }
+#listening-screen .listening-sub { order: 2; }
+#listening-screen .wave { order: 3; margin-top: min(56px, 5.2vh); height: min(220px, 20vh); gap: min(22px, 2vh); }
+#listening-screen .wave span { width: min(30px, 2.8vh); border-radius: 15px; }
+
+/* ---- 선택 화면(장소 목록·확인 질문·추천 진료과) ---- */
+#retry-screen #retry-msg { order: 1; }
+#retry-screen #retry-recap { order: 2; }
+#retry-screen #retry-note { order: 3; font-size: var(--t-body); color: var(--ink-2); margin-bottom: calc(var(--gap) / 2); }
+#retry-screen #retry-choices { order: 4; }
+#retry-choices {
+  width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: min(20px, 1.9vh);
+  justify-content: stretch; grid-auto-rows: min(170px, 15.7vh); margin-top: calc(var(--gap) / 2);
+}
+#retry-choices:has(> :nth-child(7)) { grid-auto-rows: min(150px, 13.9vh); }
+#retry-choices:has(> :nth-child(10):not(.chip-mic)) { grid-auto-rows: min(124px, 11.5vh); }
+#retry-choices .chip { min-height: 0; height: 100%; }
+/* 음성으로만 답하는 질문(네/아니요 버튼 숨김·고를 칸 없음): 질문과 안내를 더 크게 */
+#retry-screen:has(#retry-choices:is(.va-btns-off, :empty)) #retry-msg { font-size: min(80px, 7.4vh); }
+#retry-screen:has(#retry-choices:is(.va-btns-off, :empty)) #retry-note { font-size: var(--t-lead); color: var(--ink); line-height: 1.45; }
+/* 같은 크기 두 칸(네/아니요 등) */
+#retry-choices.equal { grid-template-columns: repeat(2, minmax(0, min(440px, 40vw))); grid-auto-flow: row; width: auto; margin: 0; }
+.screen.patient .interview-recap {
+  margin: 0; max-width: min(1200px, 100%); text-align: left;
+  font-size: var(--t-body); line-height: 1.45; color: var(--ink);
+  background: var(--zone); border-radius: var(--r); padding: 20px 28px;
+}
+.screen.patient .disclaimer {
+  margin: 0; max-width: min(1200px, 100%); text-align: left;
+  font-size: var(--t-small); color: var(--ink-2); background: none; padding: 0;
+}
+
+/* ---- 지도 확인 화면: 위 = 안내 문장, 왼쪽 = 지도, 오른쪽 = 질문(·버튼) ---- */
+#result-screen.active {
+  display: grid; justify-content: stretch;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: "banner banner" "map q" "map btns";
+  column-gap: min(48px, 2.5vw); row-gap: var(--gap); align-content: start;
+}
+#result-screen .result-panel { display: contents; }
+#result-banner { grid-area: banner; }
+#result-screen .confirm-q {
+  grid-area: q; margin: 0; align-self: start;
+  font-size: var(--t-lead); font-weight: 700; line-height: 1.35; color: var(--brand);
+}
+#result-screen .confirm-btns {
+  grid-area: btns; align-self: start; display: flex; flex-direction: column; flex-wrap: nowrap; gap: min(20px, 1.9vh);
+}
+#result-screen .confirm-btns :is(.btn-yes, .btn-no) { width: 100%; min-width: 0; justify-content: center; text-align: center; }
+#result-screen .map-wrap { grid-area: map; }
+
+/* 지도(지도 확인·이동 중 공통) */
+.screen.patient .map-wrap {
+  align-self: start; justify-self: start; margin: 0;
+  background: var(--paper); border: 2px solid var(--line); border-radius: var(--r); box-shadow: none;
+}
+#map-img, #move-map-img {
+  max-width: calc(100vw - 2 * var(--gutter) - min(420px, 22vw));
+  max-height: calc(100vh - var(--top-h) - var(--bot-h) - 1.5 * var(--pad-y) - var(--t-q) * 1.25 - var(--gap) - 4px);
+}
+.screen.patient .floor-badge { color: var(--brand); font-size: min(64px, 6vh); font-weight: 700; }
+/* 도착지 표시: 빨강 테두리 + 옅은 빨강(지도 위에서 가장 눈에 띄게) */
+.screen.patient .highlight { background: rgba(198, 40, 40, 0.28); border: 4px solid var(--alert); border-radius: 8px; }
+
+/* ---- 이동 중 화면: 같은 배치(위 = 문장, 왼쪽 = 지도, 오른쪽 = 남은 거리) ---- */
+#moving-screen.active {
+  display: grid; justify-content: stretch;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "msg msg" "map sub";
+  column-gap: min(48px, 2.5vw); row-gap: var(--gap); align-content: start;
+}
+#moving-screen .moving-msg { grid-area: msg; }
+#moving-screen .moving-sub { grid-area: sub; align-self: start; font-size: var(--t-lead); font-weight: 700; color: var(--brand); }
+#moving-screen .map-wrap { grid-area: map; }
+/* 로봇 위치: 이모지 대신 파란 점 + 흰 테두리 */
+.robot-marker {
+  font-size: 0; width: min(30px, 2.8vh); height: min(30px, 2.8vh); border-radius: 50%;
+  background: var(--brand); border: 4px solid #fff; filter: none;
+  box-shadow: 0 0 0 3px var(--brand), 0 0 0 10px rgba(29, 92, 153, 0.22);
+}
+.route-dot { background: rgba(29, 92, 153, 0.3); }
+.route-dot.passed { background: var(--brand); }
+
+/* ---- 번호표 화면 ---- */
+.wait-ticket {
+  flex-direction: row; align-items: center; gap: min(40px, 2.1vw);
+  padding: min(28px, 2.6vh) min(48px, 2.5vw); margin: 0;
+  background: var(--brand-soft); color: var(--brand); border-radius: var(--r);
+}
+.wait-ticket-label { font-size: var(--t-lead); font-weight: 700; }
+.wait-ticket-num { font-size: min(220px, 20vh); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.screen.patient :is(.wait-ahead, .wait-status) { margin: 0; font-size: var(--t-lead); font-weight: 700; color: var(--ink); }
+.wait-btns { align-items: flex-start; margin-top: calc(var(--gap) / 2); }
+.screen.patient #wait-guide {
+  min-height: var(--btn-h); margin: 0; padding: 0 40px 0 32px; display: inline-flex; align-items: center; gap: 14px;
+  background: var(--paper); color: var(--brand); border: 3px solid var(--brand); border-radius: var(--r);
+  font-size: var(--t-choice); font-weight: 700;
+}
+.screen.patient #wait-guide::before { -webkit-mask-image: var(--ico-pin); mask-image: var(--ico-pin); }
+#wait-screen.called { animation: none; background: var(--success-soft); }
+
+/* ---- 증상 말하기(대화) 화면 ---- */
+.screen.patient .chat-panel {
+  width: 100%; max-width: min(1300px, 100%); flex: 1 1 auto; height: auto; min-height: 0;
+  background: var(--paper); border: 2px solid var(--line); border-radius: var(--r); box-shadow: none;
+}
+.screen.patient .chat-empty { display: none; }
+.screen.patient .chat-panel:not(:has(.chat-msg)) .chat-empty {
+  display: flex; align-items: center; justify-content: center; flex: 1 1 auto; margin: 0; padding: 24px;
+  font-size: var(--t-body); color: var(--ink-2); text-align: center;
+}
+.screen.patient .chat-panel:not(:has(.chat-msg)) .chat-log { display: none; }
+.screen.patient .chat-log { background: var(--paper); padding: 24px 28px; gap: 16px; }
+.screen.patient .chat-msg { font-size: var(--t-body); border-radius: var(--r); box-shadow: none; padding: 14px 22px; }
+.screen.patient .chat-msg.ai { background: var(--zone); border: 0; }
+.screen.patient .chat-msg.me { background: var(--brand); }
+.screen.patient .chat-mic { font-size: var(--t-small); background: var(--paper); border-top: 2px solid var(--line); }
+.screen.patient .chat-mic:is([data-state="idle"], [data-state="speaking"], [data-state="listening"]) { display: none; }
+
+/* ---- 환자 정보 입력 ---- */
+.screen.patient .patient-form {
+  width: min(760px, 100%); margin: 0; padding: 0; gap: 16px; align-items: stretch;
+  background: none; border: 0; box-shadow: none;
+}
+.screen.patient .patient-form input {
+  min-height: min(80px, 7.4vh); padding: 0 24px; font-size: var(--t-body);
+  border: 2px solid var(--line); border-radius: var(--r); background: var(--paper);
+}
+.screen.patient .patient-form input:focus-visible { border-color: var(--brand); box-shadow: 0 0 0 4px rgba(29, 92, 153, 0.25); }
+.screen.patient .rrn-seg { justify-content: space-between; gap: 6px; }
+.screen.patient .rrn-seg .rrn-cell { max-width: 52px; height: min(80px, 7.4vh); line-height: min(80px, 7.4vh); border-radius: 10px; font-size: var(--t-body); }
+.screen.patient .patient-form button { margin-top: 8px; }
+.screen.patient .form-msg { font-size: var(--t-small); color: var(--alert); }
+
+/* ---- 응급 화면: 옅은 빨강 바탕(깜빡이지 않음) + 빨간 경고 그림 + 큰 '직원 호출' 버튼(버튼만 살짝 숨 쉬듯) ---- */
+#emergency-screen.active { animation: none; background: var(--alert-soft); }
+.emg-icon {
+  font-size: 0; width: min(112px, 10.4vh); height: min(112px, 10.4vh); animation: none;
+  background: var(--alert); -webkit-mask: var(--ico-alert) center / contain no-repeat; mask: var(--ico-alert) center / contain no-repeat;
+}
+#emergency-screen #emg-title { color: var(--alert); font-size: min(80px, 7.4vh); }   /* 질문 공통 규칙(:is 안 #result-banner 때문에 id 세기)보다 세게 */
+.screen.patient .emg-sub { font-size: var(--t-lead); color: var(--ink); line-height: 1.45; max-width: min(1300px, 100%); }
+.emg-btns { align-items: flex-start; margin-top: calc(var(--gap) / 2); }
+.btn-emg {
+  min-height: var(--btn-h); padding: 0 min(72px, 3.8vw); display: inline-flex; align-items: center;
+  background: var(--alert); color: #fff; border: 0; border-radius: var(--r); box-shadow: none;
+  font-size: var(--t-choice); font-weight: 700;
+}
+.btn-emg:hover { background: var(--alert); }
+.btn-emg:active { background: #a31f1f; transform: none; }
+
+/* ---- 확인 중·계속 이용 오버레이 ---- */
+.idle-modal { background: rgba(28, 35, 43, 0.55); }
+.idle-box { border-radius: var(--r); box-shadow: none; padding: min(56px, 5vh) min(72px, 3.8vw); }
+.idle-msg { font-size: var(--t-lead); font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-status .vs-ico { animation: none !important; }
+  .btn-emg { animation: none !important; }
+}

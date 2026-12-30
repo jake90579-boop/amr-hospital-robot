@@ -35,17 +35,18 @@ PATH_CELL = 0.10    # 경로 계산 격자 (m)
 ROBOT_R = 0.35      # 로봇 반지름 (m) — 이보다 벽에 가까운 곳은 지나가지 않음
 PREFER_CLEAR = 1.0  # 벽에서 이만큼(m) 안쪽이면 비용을 더 매겨 복도 가운데로 가게 함
 
-# 보이는 이름 (지도 이름 → 화면 이름). '초기 위치'는 로봇 대기 자리 = 원무과 홀.
+# 보이는 이름 (지도 이름 → 화면 이름 4개 언어, 종류, 키오스크 목적지 id(src/js/data/locations.js)).
+# '초기 위치'는 로봇 대기 자리 = 원무과 홀. 산부인과의 키오스크 id 'wonmu' 는 예전 이름 그대로다.
 DISPLAY = {
-    "초기 위치": ("원무과", "Reception", "home"),
-    "산부인과": ("산부인과", "Obstetrics & Gynecology", "dept"),
-    "내과": ("내과", "Internal Medicine", "dept"),
-    "외과": ("외과", "Surgery", "dept"),
-    "영상의학과": ("영상의학과", "Radiology", "dept"),
-    "소아청소년과": ("소아청소년과", "Pediatrics", "dept"),
-    "마취통증의학과": ("마취통증의학과", "Anesthesiology", "dept"),
-    "진단검사의학과": ("진단검사의학과", "Laboratory Medicine", "dept"),
-    "화장실": ("화장실", "Restroom", "facility"),
+    "초기 위치": ("원무과", "Reception", "受付", "挂号收费处", "home", "reception"),
+    "산부인과": ("산부인과", "Obstetrics & Gynecology", "産婦人科", "妇产科", "dept", "wonmu"),
+    "내과": ("내과", "Internal Medicine", "内科", "内科", "dept", "internal"),
+    "외과": ("외과", "Surgery", "外科", "外科", "dept", "surgery"),
+    "영상의학과": ("영상의학과", "Radiology", "放射線科", "放射科", "dept", "pharmacy"),
+    "소아청소년과": ("소아청소년과", "Pediatrics", "小児科", "儿科", "dept", "pediatric"),
+    "마취통증의학과": ("마취통증의학과", "Anesthesiology", "麻酔科", "麻醉疼痛科", "dept", "pain"),
+    "진단검사의학과": ("진단검사의학과", "Laboratory Medicine", "臨床検査科", "检验科", "dept", "labmed"),
+    "화장실": ("화장실", "Restroom", "お手洗い", "洗手间", "facility", "toilet"),
 }
 
 
@@ -348,8 +349,8 @@ def main():
         if not (0 <= r < H and 0 <= c < W and mask[r, c]):
             print(f"  ! 지도 밖 목적지 건너뜀: {z['name']}")
             continue
-        ko, en, kind = DISPLAY[z["name"]]
-        places.append({"id": ko, "mapName": z["name"], "name": {"ko": ko, "en": en}, "kind": kind,
+        ko, en, ja, zh, kind, kid = DISPLAY[z["name"]]
+        places.append({"id": ko, "kioskId": kid, "mapName": z["name"], "name": {"ko": ko, "en": en, "ja": ja, "zh": zh}, "kind": kind,
                        "x": round(goal["x"], 3), "y": round(goal["y"], 3),
                        "yaw": round(math.radians(goal.get("yaw_deg", 0.0)), 4)})
     places.sort(key=lambda p: (p["kind"] != "home", p["y"]))
