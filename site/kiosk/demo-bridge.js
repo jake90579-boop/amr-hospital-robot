@@ -43,4 +43,9 @@
         });
     });
   };
+
+  // 화면 스크립트가 모두 준비되면(버튼 연결까지 끝난 뒤) 바깥 체험 페이지에 알린다
+  window.addEventListener('load', function () {
+    try { if (window.parent.kioskDemo && window.parent.kioskDemo.ready) window.parent.kioskDemo.ready(); } catch (e) { /* 무시 */ }
+  });
 })();

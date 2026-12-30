@@ -83,7 +83,17 @@ const server = createDemoServer({
   onListen: () => renderEar(speech.state),
   onLang: (l) => map?.setLang(l),
 });
-window.kioskDemo = { handle: (...a) => server.handle(...a) };
+// 키오스크 화면이 다 준비되기 전에는 '체험 시작'을 잠가 둔다(느린 인터넷에서 버튼이 먹지 않는 일 방지)
+let appReady = false;
+function markReady() {
+  if (appReady) return;
+  appReady = true;
+  const b = $('kd-start-btn');
+  b.disabled = false;
+  b.textContent = '체험 시작';
+}
+setTimeout(markReady, 20000);   // 혹시 알림이 오지 않아도 20초 뒤에는 열어 둔다
+window.kioskDemo = { handle: (...a) => server.handle(...a), ready: markReady };
 iframe.src = `app/${matchMedia('(pointer: coarse)').matches ? '?vkb=1' : ''}`;
 
 // ---------------------------------------------------------------- 3D 지도
@@ -143,4 +153,4 @@ $('kd-chips').addEventListener('click', (e) => {
   if (b) say(b.textContent);
 });
 
-window.__demo = { server, speech, get map() { return map; } };   // 시험용
+window.__demo = { server, speech, get map() { return map; }, get ready() { return appReady; } };   // 시험용
